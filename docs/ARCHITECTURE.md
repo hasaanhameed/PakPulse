@@ -103,6 +103,52 @@ These are conceptual layers in one PostgreSQL + pgvector database:
 - Run the app locally ([D-017](DECISIONS.md#d-017-run-locally-with-docker-compose)); the prototype database is on Supabase ([D-020](DECISIONS.md#d-020-host-the-prototype-database-on-supabase)).
 - Never commit API keys or secrets.
 
+## Algorithms (DAA course project)
+
+PakPulse is also the team's semester project for a university **Design and Analysis of Algorithms** course. Three pipeline problems are solved with algorithms from the course, written from scratch and analysed ([D-023](DECISIONS.md#d-023-use-course-algorithms-only-where-they-fit-naturally)). Only problems the pipeline really has are included; nothing is added just to cover a course topic.
+
+- **Course project title:** *PakPulse: Faster, Cheaper Processing for a Multilingual Social Media Listening System*.
+- **Research question:** every post passes through the same pipeline, so each step's algorithm decides how fast it runs and how much the AI calls cost. Which algorithm gives the best speed and cost at each step?
+- **Provisional plan.** The course has not yet issued a project requirements document. When it does, this section may change: algorithms may be added, swapped or dropped ([Progress → Open questions](PROGRESS.md#open-questions), question 16).
+- **Another course group** is working on Roman Urdu spelling variants with string matching. Our string matching is for keyword filtering and copy-paste detection, not spelling variants, and should stay clearly separate. If the instructor sees too much overlap, the bin packing part is our most distinctive work.
+
+| # | Pipeline problem | Course topic | Algorithms | Where it runs |
+|---|---|---|---|---|
+| 1 | Does a post mention the topic's keywords? Which posts are copy-paste duplicates or spam? | String matching | **KMP** for keyword matching; **Rabin-Karp** rolling hashes for copy-paste detection; **naïve** matching as the baseline | Cleaning step |
+| 2 | Pack posts of different lengths into as few LLM requests as possible without going over the request size limit | Greedy algorithms, NP-completeness | **First Fit** and **First Fit Decreasing** bin packing | Analysis step, before labelling |
+| 3 | Pick the most-engaged posts, overall and per narrative, for the dashboard and as evidence for the brief | Heaps / priority queues | **Top-K with a size-K min-heap**, compared with sorting everything | Narratives and reporting steps |
+
+### 1. String matching
+
+- **Keyword matching:** each topic keyword (`topic_keywords`) is searched for in each cleaned post. KMP runs in O(n + m) for a post of length n and a keyword of length m, while the naïve method is O(n·m) in the worst case. The text is normalised first (for example lower case for English and Roman Urdu). Urdu script is matched character by character in the same way.
+- **Copy-paste detection:** Rabin-Karp hashes every run of k words in a post with a rolling hash, so each post becomes a set of fingerprints. Posts that share most of their fingerprints are near-copies (the same text posted again with small changes). This sits beside [D-016](DECISIONS.md#d-016-never-analyse-the-same-post-twice), which only catches the *same post* collected twice. Expected time is O(n + m); hash collisions make the worst case O(n·m), so matches are checked character by character.
+- **Known limit:** exact matching does not catch Roman Urdu spelling variants (the same word spelt several ways). Keyword lists should include the common spellings.
+
+### 2. Greedy bin packing for LLM batches
+
+- Each post is an item whose size is its estimated token count, including any parent-post context. Each LLM request is a bin. Its capacity is the request size limit, and it holds at most about 20 posts ([D-012](DECISIONS.md#d-012-two-tier-llm-via-api)). The token limit depends on the LLM provider, which is not chosen yet (**TBD — to confirm with the team**).
+- Fewer requests means less overhead and lower cost.
+- Bin packing is **NP-hard**, so the best packing cannot be found quickly in general. First Fit uses at most about 1.7 × the best number of bins, and First Fit Decreasing at most 11/9 × the best + 6/9. First Fit Decreasing sorts the posts by size first, using a sort from the course. Results are compared against the lower bound ⌈total size ÷ capacity⌉.
+
+### 3. Top-K with a heap
+
+- A min-heap holding K posts gives the K most-engaged posts (from `post_metrics`) in O(n log K), compared with O(n log n) for sorting everything. That's a big saving when K (about 5–20 posts on a screen or in a brief) is much smaller than n (about 6,000 posts).
+- It is used per narrative and for the brief's evidence posts, where the posts are already in memory during the pipeline run. Lists the dashboard reads straight from the database are still sorted by the database.
+
+### How they are analysed
+
+For each algorithm the project records:
+
+- why it fits the problem
+- its time and space complexity
+- a short correctness argument
+- measured performance on post data at increasing sizes (for example 100 to 6,000 posts): running time and the number of basic operations, such as character comparisons or heap swaps
+- for bin packing, the number of LLM requests saved compared with fixed batches of about 20 posts
+
+The deliverables are the algorithms running inside the pipeline and dashboard, plus a report with the complexity analysis and graphs.
+
+Measurements use saved collection rounds or mock data only, never fresh scraping. **Where the algorithm code and the benchmarks live is TBD — to confirm with the team** ([Progress → Open questions](PROGRESS.md#open-questions)).
+
 ## Cost model
 
 All figures are in Pakistani Rupees, converted at ~Rs 278 per USD. Services bill in USD, so rupee figures move with the exchange rate, and card payments from Pakistan may add bank or tax charges. Prices are approximate, as researched in Oct 2026, and **must be re-verified before purchase**.

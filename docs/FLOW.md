@@ -11,9 +11,9 @@
 1. **Set topics.** An analyst enters keywords and key accounts in English, Urdu and Roman Urdu ([D-006](DECISIONS.md#d-006-monitor-key-accounts-and-a-small-keyword-set)).
 2. **Collect.** The collector pulls the latest posts from X, Instagram and Threads. The prototype uses 2–3 manual collection rounds; later collection will be hourly ([D-007](DECISIONS.md#d-007-collect-smart)).
 3. **Save the originals.** Raw responses are stored untouched so they can be re-processed when models improve.
-4. **Clean.** Remove duplicates and spam, normalise all platforms into one format, and tag the language.
-5. **Analyse.** AI labels each post for mood, stance toward the topic and likely sarcasm, using context such as the parent post or thread where available. Each label gets a confidence score, and uncertain posts go to a human for checking.
-6. **Spot trends.** Group posts into the main narratives, flag fast-growing ones, and (later) detect coordinated or bot activity.
+4. **Clean.** Remove duplicates and spam, normalise all platforms into one format, and tag the language. Keyword matching uses KMP, and copy-paste duplicates are found with Rabin-Karp fingerprints ([Architecture → Algorithms](ARCHITECTURE.md#algorithms-daa-course-project)).
+5. **Analyse.** AI labels each post for mood, stance toward the topic and likely sarcasm, using context such as the parent post or thread where available. Posts are packed into LLM requests with greedy bin packing (First Fit Decreasing), so fewer requests are sent. Each label gets a confidence score, and uncertain posts go to a human for checking.
+6. **Spot trends.** Group posts into the main narratives, flag fast-growing ones, and (later) detect coordinated or bot activity. The most-engaged posts in each narrative are picked with a heap (top-K).
 7. **Report.** The dashboard, spike alerts (future) and a daily written brief that links to the actual posts.
 
 ## System-level data flow

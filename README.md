@@ -42,6 +42,16 @@ PakPulse does aggregate analysis only. It does not profile individuals.
 | Data sources | Apify / twitterapi.io, Meta Threads API |
 | Local run | Docker Compose |
 
+## Course project
+
+PakPulse is also the team's semester project for a university **Design and Analysis of Algorithms** course. Three pipeline problems use algorithms written from scratch and analysed:
+
+- **String matching** (KMP, Rabin-Karp) for keyword matching and copy-paste detection.
+- **Greedy bin packing** (First Fit Decreasing) to send fewer LLM requests.
+- **Heaps** to pick the most-engaged posts.
+
+The plan is provisional until the course issues its project requirements. Details: [Architecture → Algorithms](docs/ARCHITECTURE.md#algorithms-daa-course-project).
+
 ## Architecture at a glance
 
 The dashboard talks to the backend API. The backend runs the collectors, stores everything in PostgreSQL, and asks the NLP service to label posts, group narratives and write the brief. Full details are in [Architecture](docs/ARCHITECTURE.md), and the reasons for each choice are in [Decisions](docs/DECISIONS.md).

@@ -17,6 +17,7 @@ PakPulse is a social media listening and analysis system built by **InfinityX Di
 - One topic, ~6,000 posts collected in 2–3 collection rounds. **Collect once, save, and reuse the data for every demo.**
 - **Dashboard prototype exists on mock data** ([Frontend design](app/frontend/DESIGN.md#mock-data)). **Database set up on Supabase** ([Database](docs/DATABASE.md)). **Backend connects to Supabase** (Core, Infrastructure and Api layers; [Backend guide](app/backend/CLAUDE.md)). No collector or NLP code yet. Do not write code unless asked.
 - Status and milestones: [Progress](docs/PROGRESS.md).
+- **Also a DAA course project.** String matching, greedy bin packing and heaps are written from scratch for real pipeline problems and analysed ([Architecture → Algorithms](docs/ARCHITECTURE.md#algorithms-daa-course-project), [D-023](docs/DECISIONS.md#d-023-use-course-algorithms-only-where-they-fit-naturally)). Do not add course algorithms that don't fit a real problem, and do not use library versions of these algorithms. The plan is provisional until the course's project requirements document arrives.
 
 ## Documentation map
 

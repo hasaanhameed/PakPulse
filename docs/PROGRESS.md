@@ -8,15 +8,26 @@
 
 ## Current status
 
-**Phase:** Prototype / proof of concept (last updated 2026-11-16)
+**Phase:** Prototype / proof of concept (last updated 2026-12-09)
 
 Research is complete and the architecture is proposed. **A first version of the dashboard exists, running on mock data** ([Frontend design](../app/frontend/DESIGN.md#mock-data)). **The database is set up on Supabase** (16 tables, empty; see [Database](DATABASE.md)). **The backend has its Core, Infrastructure and Api layers and connects to Supabase** ([Backend guide](../app/backend/CLAUDE.md#project-layout)). There is no collection or NLP code yet, and the dashboard is not yet connected to the backend.
 
 **Next up:** the first collector (X). Before the collector, choose the X provider and set its spending cap (open questions 3 and 6).
 
+PakPulse is also the team's **Design and Analysis of Algorithms course project** (presentations in the last weeks of the semester). The plan is in [DAA course project](#daa-course-project).
+
 ## Update log
 
 Newest first. One entry per round of work: what changed and where to read about it.
+
+### 2026-12-09: DAA course project plan (Rohail)
+
+- **What:** PakPulse will also be the semester project for the Design and Analysis of Algorithms course. Three course topics that fit the pipeline naturally were chosen: string matching, greedy bin packing (with NP-completeness) and heaps for top-K. Topics that would have to be forced in were left out.
+- **Decided:** [D-023](DECISIONS.md#d-023-use-course-algorithms-only-where-they-fit-naturally).
+- **Course post:** drafted under the title *PakPulse: Faster, Cheaper Processing for a Multilingual Social Media Listening System*, in the same format as other groups' posts (title, members, research question, algorithms with complexities, evaluation, output).
+- **Provisional:** the plan may change once the course issues its project requirements document (open question 16).
+- **Read first:** [Architecture → Algorithms](ARCHITECTURE.md#algorithms-daa-course-project).
+- **Docs only.** No code yet.
 
 ### 2026-11-16: Backend Api layer and first database connection (Rohail)
 
@@ -91,6 +102,22 @@ Newest first. One entry per round of work: what changed and where to read about 
 - [ ] 11. Run 2–3 collection rounds (~6,000 posts) and save them.
 - [ ] 12. Demo rehearsal using saved data only.
 
+## DAA course project
+
+The algorithms and how they are analysed: [Architecture → Algorithms](ARCHITECTURE.md#algorithms-daa-course-project). Why only these: [D-023](DECISIONS.md#d-023-use-course-algorithms-only-where-they-fit-naturally).
+
+- [x] Project description drafted for the course post (2026-12-09).
+- [ ] Get the course's project requirements document and update this plan to match (open question 16).
+- [ ] Decide where the algorithm code and benchmarks live (open question 13).
+- [ ] String matching: naïve, KMP and Rabin-Karp, with keyword matching and copy-paste detection.
+- [ ] Greedy bin packing: First Fit and First Fit Decreasing for LLM batches.
+- [ ] Top-K with a min-heap.
+- [ ] Benchmarks on post data at increasing sizes (mock data until the collection rounds are saved).
+- [ ] Written analysis per algorithm: fit, complexity, correctness, measured results.
+- [ ] Presentation. Date **TBD — to confirm with the team**.
+
+Later additions are possible if a new course topic fits a real pipeline problem.
+
 ## Budget tracker
 
 Prototype budget: **Rs 2,000 (one-off)**. All figures are in Pakistani Rupees at ~Rs 278 per USD. Services bill in USD, so the rupee cost moves with the exchange rate, and card payments from Pakistan may add bank or tax charges. Re-verify prices before buying.
@@ -127,6 +154,10 @@ Budget tips:
 | 10 | **API endpoints.** | Open (to define at build time). Database schema and common post format resolved 2026-10-20: [Database](DATABASE.md) |
 | 11 | **Brief format:** keep it as plain text, or store it as structured sections with links per claim, as the dashboard shows it? | Open (only matters once briefs are generated) |
 | 12 | **Roman Urdu code:** the dashboard uses `ru`, the database uses `roman_ur` (`ru` is the standard code for Russian). Suggested: change the dashboard to `roman_ur`. | Open |
+| 13 | **DAA algorithm code:** where does it live (a .NET class library in the backend, or the proposed Python NLP service, which depends on open question 1), and where do the benchmarks run? | Open |
+| 14 | **DAA submission:** what can be shown and submitted to the course? Docs stay client-generic; check that the presentation and any submitted code do too, and that raw scraped data is never shared. | Open |
+| 15 | **LLM request size limit** for bin packing: depends on the provider and model chosen in open question 3. | Open |
+| 16 | **DAA project requirements document:** not issued yet. Once it is, check the plan against it (number of algorithms, report format, deadlines, presentation) and update the docs. | Open |
 | — | Project name: **PakPulse**. | Resolved 2026-10-14 |
 | — | Client naming: **fully generic in all docs** (neither the end client nor the PR company is named). | Resolved 2026-10-14 |
 | — | Raw scraped data (collection round files): **not committed** (kept out via `.gitignore`). | Resolved 2026-10-14 |

@@ -39,6 +39,7 @@
 | [D-020](#d-020-host-the-prototype-database-on-supabase) | Host the prototype database on Supabase | Accepted |
 | [D-021](#d-021-database-first-sql-scripts-are-the-master-copy) | Database-first: SQL scripts are the master copy | Accepted |
 | [D-022](#d-022-dashboard-look-the-forest-frame) | Dashboard look: the Forest frame | Accepted |
+| [D-023](#d-023-use-course-algorithms-only-where-they-fit-naturally) | Use course algorithms only where they fit naturally | Accepted |
 
 ---
 
@@ -220,6 +221,15 @@
 - **Consequences:** More visual variety with no new interface colors, and much less text on screen. One new data color (Slate, for humour). The overview's Recharts volume chart became a hand-drawn pulse line, so all charts are now plain SVG and CSS and the Recharts package was removed (Rohail, 2026-10-22).
 - **Alternatives considered:** A full dark "monitoring console" theme (rejected as looking AI-generated), the Linen theme only tidied up, and a brighter off-white "paper" theme with 100-square waffle charts.
 - **See also:** [Frontend design → Look and feel](../app/frontend/DESIGN.md#look-and-feel-the-forest-frame)
+
+### D-023 Use course algorithms only where they fit naturally
+
+- **Date:** 2026-12-09 · **Status:** Accepted (Rohail)
+- **Context:** PakPulse is also the team's semester project for a university Design and Analysis of Algorithms course. The course asks for algorithms to be applied, chosen with reasons and analysed. Many course topics have no real problem to solve in PakPulse.
+- **Decision:** Use only course algorithms that solve a problem the pipeline really has, written from scratch and analysed. The starting set is three: string matching (KMP, Rabin-Karp, naïve baseline) in cleaning, greedy bin packing (First Fit, First Fit Decreasing) for LLM batches, and a heap for top-K posts. Course topics that would have to be forced in are left out. More can be added later if they fit. The set is provisional until the course issues its project requirements document; a change to it gets a new decision entry.
+- **Consequences:** The course work becomes real pipeline code, not a separate demo. Each algorithm needs a complexity analysis and measurements, and the work depends on the pipeline steps being built. Exact string matching misses Roman Urdu spelling variants, so keyword lists must include common spellings.
+- **Alternatives considered:** Covering as many course topics as possible (rejected: most would be forced); a separate algorithms demo unrelated to PakPulse (rejected: the team wants the project to be one piece of work). Weaker fits that were reviewed and left out for now include sorting comparisons, MST-based narrative clustering, shortest paths on keyword graphs, linear programming for the budget split, knapsack, Huffman coding and assembly line scheduling.
+- **See also:** [Architecture → Algorithms](ARCHITECTURE.md#algorithms-daa-course-project) · [Progress → DAA course project](PROGRESS.md#daa-course-project)
 
 ---
 
