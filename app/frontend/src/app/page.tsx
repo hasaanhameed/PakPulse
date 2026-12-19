@@ -24,6 +24,7 @@ import { postsHref } from "@/lib/post-utils";
 import { sentimentSegments, stanceSegments } from "@/lib/segments";
 import type { Emotion } from "@/lib/types";
 import styles from "./page.module.css";
+import statusStyles from "./status.module.css";
 
 /** Emotions take the color of the mood they lean to, so color still means something (DESIGN.md -> Data colors). */
 const EMOTION_TOKEN: Record<Emotion, string> = {
@@ -44,6 +45,26 @@ export default async function OverviewPage() {
   ]);
   const { totals } = overview;
   const rounds = topic.snapshots;
+
+  // A new topic: nothing collected, labelled or grouped yet.
+  if (rounds.length === 0 || totals.posts === 0) {
+    return (
+      <div>
+        <PageHeader title="Overview" meta={topic.name} />
+        <div className={statusStyles.status}>
+          <h2 className={statusStyles.title}>No posts for this topic yet</h2>
+          <p className="muted">
+            Collection runs in the background after &ldquo;Collect now&rdquo;. Labelling, narratives and the brief follow,
+            and this page fills in when they finish.
+          </p>
+          <Link href="/topic" className="btn">
+            See collection progress
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   const last = rounds[rounds.length - 1];
   const prev = rounds[rounds.length - 2] ?? last;
   const criticalShare = (s: (typeof rounds)[number]) => s.byStance.critical / s.posts;
