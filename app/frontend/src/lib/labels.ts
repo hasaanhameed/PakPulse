@@ -1,4 +1,4 @@
-import type { Emotion, KeyAccount, Language, Platform, Sentiment, Stance } from "./types";
+import type { Emotion, KeyAccount, KeywordLanguage, Language, Platform, Sentiment, Stance } from "./types";
 
 // Display names and color tokens for every label value.
 // Colors are CSS variable names from globals.css (see DESIGN.md -> Color palette).
@@ -6,7 +6,8 @@ import type { Emotion, KeyAccount, Language, Platform, Sentiment, Stance } from 
 export const STANCES: Stance[] = ["supportive", "neutral", "critical"];
 export const SENTIMENTS: Sentiment[] = ["positive", "neutral", "negative"];
 export const EMOTIONS: Emotion[] = ["anger", "worry", "disappointment", "humour", "hope", "none"];
-export const LANGUAGES: Language[] = ["en", "ur", "ru"];
+export const LANGUAGES: Language[] = ["en", "ur", "roman_ur", "mixed", "other"];
+export const KEYWORD_LANGUAGES: KeywordLanguage[] = ["en", "ur", "roman_ur"];
 export const PLATFORMS: Platform[] = ["x", "instagram", "threads"];
 
 export const STANCE_META: Record<Stance, { label: string; token: string }> = {
@@ -33,14 +34,18 @@ export const EMOTION_LABEL: Record<Emotion, string> = {
 export const LANGUAGE_LABEL: Record<Language, string> = {
   en: "English",
   ur: "Urdu",
-  ru: "Roman Urdu",
+  roman_ur: "Roman Urdu",
+  mixed: "Mixed",
+  other: "Other",
 };
 
 /** Short tag shown on posts. Urdu is written in its own script. */
 export const LANGUAGE_TAG: Record<Language, string> = {
   en: "EN",
   ur: "اردو",
-  ru: "Roman Urdu",
+  roman_ur: "Roman Urdu",
+  mixed: "Mixed",
+  other: "Other",
 };
 
 export const PLATFORM_LABEL: Record<Platform, string> = {

@@ -181,6 +181,7 @@ export default async function OverviewPage() {
             {LANGUAGES.map((l) => {
               const counts = overview.stanceByLanguage[l];
               const n = STANCES.reduce((a, s) => a + counts[s], 0);
+              if (n === 0) return null; // e.g. no "other" posts
               return (
                 <div key={l} className={styles.row}>
                   <span className={styles.rowLabel}>{LANGUAGE_LABEL[l]}</span>

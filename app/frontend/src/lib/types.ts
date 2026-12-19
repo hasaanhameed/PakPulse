@@ -1,10 +1,11 @@
-// Shapes the dashboard expects from the backend API.
-// The real common post format and API schema are still open (PROGRESS open question 10),
-// so these types describe the mock data and will be aligned once the API is defined.
+// Shapes the dashboard gets from the backend API (GET /dashboard, built by DashboardReader in the backend).
+// Label values are the database's codes, e.g. "roman_ur". Collection rounds are called snapshots here.
 
 export type Platform = "x" | "instagram" | "threads";
-/** `ru` is Roman Urdu (Urdu written in Latin script, often mixed with English). */
-export type Language = "en" | "ur" | "ru";
+/** `roman_ur` is Roman Urdu (Urdu written in Latin script); `mixed` is a post that mixes languages. */
+export type Language = "en" | "ur" | "roman_ur" | "mixed" | "other";
+/** Keywords are only in these three. */
+export type KeywordLanguage = "en" | "ur" | "roman_ur";
 export type Stance = "supportive" | "neutral" | "critical";
 export type Sentiment = "positive" | "neutral" | "negative";
 export type Emotion = "anger" | "worry" | "humour" | "disappointment" | "hope" | "none";
@@ -62,7 +63,7 @@ export interface Topic {
   id: string;
   name: string;
   description: string;
-  keywords: Record<Language, string[]>;
+  keywords: Record<KeywordLanguage, string[]>;
   accounts: KeyAccount[];
   snapshots: Snapshot[];
 }

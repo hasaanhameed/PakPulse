@@ -75,7 +75,9 @@ export const overview: Overview = {
   stanceByLanguage: {
     en: { supportive: 498, neutral: 712, critical: 936 },
     ur: { supportive: 262, neutral: 371, critical: 471 },
-    ru: { supportive: 258, neutral: 601, critical: 1853 },
+    roman_ur: { supportive: 258, neutral: 601, critical: 1853 },
+    mixed: { supportive: 0, neutral: 0, critical: 0 },
+    other: { supportive: 0, neutral: 0, critical: 0 },
   },
   stanceByPlatform: {
     x: { supportive: 801, neutral: 1262, critical: 2649 },

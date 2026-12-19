@@ -23,7 +23,7 @@ export function PostText({ post, className }: { post: Post; className?: string }
   return (
     <p
       className={className}
-      lang={post.language === "ur" ? "ur" : post.language === "ru" ? "ur-Latn" : "en"}
+      lang={post.language === "ur" ? "ur" : post.language === "roman_ur" ? "ur-Latn" : undefined}
       dir={post.language === "ur" ? "rtl" : "ltr"}
     >
       {post.text}

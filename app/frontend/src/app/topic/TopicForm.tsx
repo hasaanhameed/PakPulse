@@ -4,14 +4,14 @@ import { useState } from "react";
 
 import { PlatformIcon } from "@/components/PlatformIcon";
 import { formatDateTime, formatNumber } from "@/lib/format";
-import { ACCOUNT_CATEGORY_LABEL, LANGUAGE_LABEL, LANGUAGES, PLATFORM_LABEL, PLATFORMS } from "@/lib/labels";
-import type { KeyAccount, Language, Platform, Topic } from "@/lib/types";
+import { ACCOUNT_CATEGORY_LABEL, KEYWORD_LANGUAGES, LANGUAGE_LABEL, PLATFORM_LABEL, PLATFORMS } from "@/lib/labels";
+import type { KeyAccount, KeywordLanguage, Platform, Topic } from "@/lib/types";
 import styles from "./topic.module.css";
 
-const KEYWORD_HINT: Record<Language, string> = {
+const KEYWORD_HINT: Record<KeywordLanguage, string> = {
   en: "e.g. fuel levy",
   ur: "مثلاً پیٹرول",
-  ru: "e.g. petrol mehnga",
+  roman_ur: "e.g. petrol mehnga",
 };
 
 function KeywordColumn({
@@ -19,7 +19,7 @@ function KeywordColumn({
   words,
   onChange,
 }: {
-  language: Language;
+  language: KeywordLanguage;
   words: string[];
   onChange: (next: string[]) => void;
 }) {
@@ -87,7 +87,7 @@ export function TopicForm({ topic }: { topic: Topic }) {
   const [saved, setSaved] = useState(false);
   const [collect, setCollect] = useState<CollectState>("idle");
 
-  const keywordCount = LANGUAGES.reduce((a, l) => a + keywords[l].length, 0);
+  const keywordCount = KEYWORD_LANGUAGES.reduce((a, l) => a + keywords[l].length, 0);
   const touch = () => setSaved(false);
 
   const addAccount = () => {
@@ -149,7 +149,7 @@ export function TopicForm({ topic }: { topic: Topic }) {
             </p>
           </div>
           <div className={styles.keywordGrid}>
-            {LANGUAGES.map((l) => (
+            {KEYWORD_LANGUAGES.map((l) => (
               <KeywordColumn
                 key={l}
                 language={l}

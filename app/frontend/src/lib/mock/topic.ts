@@ -10,7 +10,7 @@ export const topic: Topic = {
   keywords: {
     en: ["fuel price", "petrol price", "petrol hike", "fuel levy", "relief package"],
     ur: ["پیٹرول کی قیمت", "پیٹرول مہنگا", "تیل کی قیمتیں"],
-    ru: ["petrol mehnga", "petrol ki qeemat", "petrol price barh gayi"],
+    roman_ur: ["petrol mehnga", "petrol ki qeemat", "petrol price barh gayi"],
   },
   accounts: [
     { platform: "x", handle: "@mock_energy_ministry", category: "official" },
