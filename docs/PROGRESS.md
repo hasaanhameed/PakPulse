@@ -10,15 +10,32 @@
 
 **Phase:** Prototype / proof of concept (last updated 2026-12-09)
 
-Research is complete and the architecture is proposed. **A first version of the dashboard exists, running on mock data** ([Frontend design](../app/frontend/DESIGN.md#mock-data)). **The database is set up on Supabase** (16 tables, empty; see [Database](DATABASE.md)). **The backend has its Core, Infrastructure and Api layers and connects to Supabase** ([Backend guide](../app/backend/CLAUDE.md#project-layout)). There is no collection or NLP code yet, and the dashboard is not yet connected to the backend.
+Research is complete and the architecture is proposed. **A first version of the dashboard exists, running on mock data** ([Frontend design](../app/frontend/DESIGN.md#mock-data)). **The database is set up on Supabase** (16 tables, empty; see [Database](DATABASE.md)). **The backend has its Core, Infrastructure and Api layers and connects to Supabase** ([Backend guide](../app/backend/CLAUDE.md#project-layout)). **The collection pipeline runs on 500 mock tweets** (the Apify X actors were down when tested). There is no NLP code yet, and the dashboard is not yet connected to the backend.
 
-**Next up:** the first collector (X). Before the collector, choose the X provider and set its spending cap (open questions 3 and 6).
+**Next up:** cleaning and language tagging, on 500 mock tweets while the Apify X actors are down (see the 2026-12-19 update). The real X collector follows once an actor works.
 
 PakPulse is also the team's **Design and Analysis of Algorithms course project** (presentations in the last weeks of the semester). The plan is in [DAA course project](#daa-course-project).
 
 ## Update log
 
 Newest first. One entry per round of work: what changed and where to read about it.
+
+### 2026-12-19: X collection on mock data, Apify actor tests (Hasaan)
+
+- **What:** added `ISourceCollector` and the common types a collector returns (`PakPulse.Core/Collection/`), and `PostIngestion` (`PakPulse.Infrastructure/Collection/`), which saves a batch to `raw_posts`, `posts` and `post_metrics`. A post repeated in a batch or already in the round is skipped; a post seen again in a later round has its engagement updated, not a second row ([D-016](DECISIONS.md#d-016-never-analyse-the-same-post-twice)). No Apify collector yet.
+- **Checked:** a throwaway smoke test (not committed) against Supabase ingested fake posts over two rounds and checked every count and link, then deleted its rows.
+- **Apify account:** created on the Free plan, which gives $5 of credit a month. The token is in user secrets as `Apify:Token`.
+- **Actor tests** (20 tweets for "pak navy", latest first), all on 2026-12-19:
+  - `scraping_solutions/twitter-x-scraper-post-timeline-search-replies` ($1 per 1,000): 0 tweets in 2 runs, provider errors on the actor's side. Charged nothing.
+  - `apidojo/tweet-scraper`: not tested. Its README says Free plan users can't call it through the API and get at most 10 items per run.
+  - `xquik/x-tweet-scraper` ($0.15 per 1,000, ~99% of its runs succeeded over the last 30 days): 0 tweets in 3 runs over an hour; its own service was busy (HTTP 503).
+  - `apidojo/twitter-scraper-lite`, `codeperfection`, `danek`, `lance_api`, `apisamurai`: not tested. On the Free plan they allow only about 10–20 tweets per run.
+  - `altimis/scweet` ($0.30 per 1,000 + $0.006 per run; at least 100 tweets per run): 0 tweets in 1 run, "at its capacity". On the Free plan it is a trial of 3,000 tweets in total.
+  - Three actors were overloaded at the same time, so the cause may be on X's side. Spent ≈ $0.01 in total (compute for the failed runs).
+- **Mock data instead, for now (Hasaan's call):** 500 fictional tweets about a fictional naval exercise ("Exercise Blue Horizon 26"), in xquik's output shape: English, Urdu, Roman Urdu and mixed, several narratives, sarcasm, off-topic noise and copy-paste spam clusters, plus 25 retweets and 5 repeated rows to exercise the filters. All accounts are invented. File: `PakPulse.Infrastructure/Collection/MockData/x-mock-tweets.json`.
+- **Code:** `XquikTweetParser` (one xquik row → common post format; skips retweets), `MockXCollector` (reads the mock file through that parser), `CollectionRunner` (opens a round, collects, saves, logs `pipeline_runs` and any cost in `spend_entries`) and the first endpoints ([Backend guide → API endpoints](../app/backend/CLAUDE.md#api-endpoints)).
+- **Loaded into Supabase:** topic 4, "Pak Navy: Exercise Blue Horizon (MOCK DATA)", with 10 keywords. Round 1 was a 100-post test run; round 2 the full file. Result: 500 posts, 599 raw rows, 599 metric rows.
+- **Next:** cleaning and language tagging on these 500 posts. Retry xquik later; when it works, write `ApifyXCollector` (same parser) and swap it in for `MockXCollector` in `DependencyInjection.cs`.
 
 ### 2026-12-19: DAA algorithms written (Hasaan)
 
@@ -102,7 +119,7 @@ Newest first. One entry per round of work: what changed and where to read about 
 - [ ] 2. Choose the demo topic, ~10 keywords (English / Urdu / Roman Urdu) and key accounts.
 - [ ] 3. Set up accounts and spending caps (Apify / twitterapi.io, Threads API app, LLM provider).
 - [ ] 4. Repo scaffolding: database *done (Supabase, 2026-10-20)*; backend Core layer *done (2026-11-11)*, Infrastructure *done (2026-11-16)*, Api with database health check *done (2026-11-16)*; NLP service depends on [D-010](DECISIONS.md#d-010-add-a-python-nlp-service).
-- [ ] 5. Collectors (X first, then Instagram, then Threads), each tested on 100 posts.
+- [ ] 5. Collectors (X first, then Instagram, then Threads), each tested on 100 posts. *In progress: collection pipeline built and running on 500 mock tweets (2026-12-19); the real X collector waits on a working Apify actor.*
 - [ ] 6. Cleaning + language tagging.
 - [ ] 7. LLM labelling (mood, stance, sarcasm + confidence).
 - [ ] 8. Embeddings + narrative grouping.
@@ -133,7 +150,7 @@ Prototype budget: **Rs 2,000 (one-off)**. All figures are in Pakistani Rupees at
 
 | Item | Estimated | Actual |
 |---|---|---|
-| X data (~5,000 tweets) | Rs 200–550 | |
+| X data (~5,000 tweets) | Rs 200–550 | ≈ Rs 2 so far (actor tests, from Apify's free credit) |
 | Instagram data (~500–1,000 posts) | Rs 400–750 | |
 | Threads | Free (official API); fallback ~Rs 250–650 | |
 | AI analysis | Rs 300–800 | |
@@ -145,7 +162,7 @@ Budget tips:
 - Set a spending cap on each service.
 - Never re-scrape for a demo.
 - If money runs short, cut Instagram first, since X alone tells most of the story.
-- Apify's free plan may include a small monthly credit. This is **unverified**.
+- Apify's Free plan gives $5 of credit a month (account created 2026-12-19).
 
 ## Open questions
 
@@ -156,7 +173,7 @@ Budget tips:
 | 3 | **LLM provider and models** for labelling and briefs ([D-012](DECISIONS.md#d-012-two-tier-llm-via-api)). | Open |
 | 4 | **Versions.** | Resolved: .NET 10 ([Phase 1 plan](PHASE1_DATABASE_PLAN.md)); Next.js App Router and Node 20.9+ ([D-019](DECISIONS.md#d-019-frontend-stack-app-router-css-modules-recharts)) |
 | 5 | **Frontend styling.** | Resolved: CSS Modules, no component library ([D-019](DECISIONS.md#d-019-frontend-stack-app-router-css-modules-recharts)); logo chosen 2026-10-20; look and feel 2026-10-22 ([D-022](DECISIONS.md#d-022-dashboard-look-the-forest-frame)) |
-| 6 | **X scraping provider:** Apify or twitterapi.io ([D-002](DECISIONS.md#d-002-use-ready-made-scraping-services-for-x-and-instagram)). | Open |
+| 6 | **X scraping provider:** Apify or twitterapi.io ([D-002](DECISIONS.md#d-002-use-ready-made-scraping-services-for-x-and-instagram)). | Leaning Apify with the `xquik/x-tweet-scraper` actor (2026-12-19), not yet confirmed: it was down when tested. Mock data meanwhile |
 | 7 | **Auth:** does the prototype need a login, or is it single-user and local? | Open |
 | 8 | **`.gitignore`.** | Resolved 2026-10-20: root `.gitignore` added (app/frontend keeps its own) |
 | 9 | **Review-queue confidence threshold** ([Flow → Human review loop](FLOW.md#human-review-loop)). | Open |
