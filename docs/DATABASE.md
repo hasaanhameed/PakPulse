@@ -34,6 +34,7 @@ Never change tables by hand in Supabase's Table Editor. The scripts would then n
 | [001_initial_schema.sql](../app/database/migrations/001_initial_schema.sql) | Creates the schema, the `vector` extension and all 16 tables, and switches on RLS | 2026-10-20 |
 | [002_lock_rls_helper.sql](../app/database/migrations/002_lock_rls_helper.sql) | Removes public access to `public.rls_auto_enable()`, a helper that Supabase's "Run and enable RLS" button adds | 2026-10-20 |
 | [003_emotion_list.sql](../app/database/migrations/003_emotion_list.sql) | Switches the emotion list to the dashboard's set | 2026-10-20 |
+| [004_post_keyword_hits.sql](../app/database/migrations/004_post_keyword_hits.sql) | Adds `posts.keyword_hits`: how many times a post mentions the topic's keywords, filled in by cleaning | 2026-12-19 |
 
 **To rebuild from scratch** (e.g. a new Supabase project or self-hosting): run the scripts in number order.
 
@@ -81,7 +82,7 @@ A **collection round** is one round of collecting posts at a point in time (Coll
 
 | Table | Holds |
 |---|---|
-| `posts` | One row per real post in one common format: text, language, author, time, link, engagement, hashtags, media links. **Unique per topic + platform + post ID**, so a post is never stored or analysed twice ([D-016](DECISIONS.md#d-016-never-analyse-the-same-post-twice)). |
+| `posts` | One row per real post in one common format: text, language, author, time, link, engagement, hashtags, media links. **Unique per topic + platform + post ID**, so a post is never stored or analysed twice ([D-016](DECISIONS.md#d-016-never-analyse-the-same-post-twice)). Cleaning fills in the normalised text, its hash, the language and `keyword_hits`, and sets the status to `clean` or `dropped` ([D-024](DECISIONS.md#d-024-cleaning-rules-and-language-tagging-in-the-backend)). |
 | `post_metrics` | A post's engagement numbers in each round, used to spot what is growing |
 
 Reposts are not stored as posts; they count towards the original's `reposts` ([D-007](DECISIONS.md#d-007-collect-smart)). Photos and videos are never downloaded, only their links. There is no author profile table.

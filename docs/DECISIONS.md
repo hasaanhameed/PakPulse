@@ -40,6 +40,7 @@
 | [D-021](#d-021-database-first-sql-scripts-are-the-master-copy) | Database-first: SQL scripts are the master copy | Accepted |
 | [D-022](#d-022-dashboard-look-the-forest-frame) | Dashboard look: the Forest frame | Accepted |
 | [D-023](#d-023-use-course-algorithms-only-where-they-fit-naturally) | Use course algorithms only where they fit naturally | Accepted |
+| [D-024](#d-024-cleaning-rules-and-language-tagging-in-the-backend) | Cleaning rules and language tagging in the backend | Accepted |
 
 ---
 
@@ -230,6 +231,19 @@
 - **Consequences:** The course work becomes real pipeline code, not a separate demo. Each algorithm needs a complexity analysis and measurements, and the work depends on the pipeline steps being built. Exact string matching misses Roman Urdu spelling variants, so keyword lists must include common spellings.
 - **Alternatives considered:** Covering as many course topics as possible (rejected: most would be forced); a separate algorithms demo unrelated to PakPulse (rejected: the team wants the project to be one piece of work). Weaker fits that were reviewed and left out for now include sorting comparisons, MST-based narrative clustering, shortest paths on keyword graphs, linear programming for the budget split, knapsack, Huffman coding and assembly line scheduling.
 - **See also:** [Architecture → Algorithms](ARCHITECTURE.md#algorithms-daa-course-project) · [Progress → DAA course project](PROGRESS.md#daa-course-project)
+
+### D-024 Cleaning rules and language tagging in the backend
+
+- **Date:** 2026-12-19 · **Status:** Accepted (Hasaan asked to move ahead; built on mock data)
+- **Context:** Cleaning has to decide which posts reach the paid LLM step. On the mock data, 44% of on-topic posts (cost complaints, sarcasm, replies) did not contain any exact topic keyword, so dropping posts without a keyword would have thrown away real reaction. Off-the-shelf language detectors don't know Roman Urdu.
+- **Decision:** The cleaning step runs in the .NET backend, next to the DAA string matching code. It:
+  - normalises the text (lower case, no links, @mentions, punctuation or emoji, one spelling for Urdu letters typed on Arabic keyboards) and stores its SHA-256 hash;
+  - counts keyword mentions with KMP into `posts.keyword_hits`, as a **relevance signal only**. No post is dropped for having no keyword; the LLM's `off_topic` stance handles off-topic posts;
+  - drops posts with no text left (`no_text`), and **near-copies** found with Rabin-Karp fingerprints (5-word windows, 80% overlap). In each group of copies the earliest post is kept; the others get `near_copy:<kept post id>`, so copies are counted but never sent to the LLM;
+  - tags the language with simple rules: Urdu script vs Latin letters, then common Roman Urdu words vs common English words.
+- **Consequences:** Fewer LLM calls and no lost posts for lack of a keyword. Coordinated copy-paste is still visible through the drop reasons. The language rules scored 93% on the mock data (errors only on code-mixed posts) and must be re-checked on real posts. If [D-010](#d-010-add-a-python-nlp-service) is accepted, language tagging could move to the NLP service.
+- **Alternatives considered:** Dropping posts with no keyword (loses too much); keeping near-copies as clean (pays to analyse the same text many times); a language detection library (none handles Roman Urdu); waiting for the Python NLP service (D-010 is still Proposed).
+- **See also:** [Architecture → Algorithms](ARCHITECTURE.md#algorithms-daa-course-project) · [Database](DATABASE.md)
 
 ---
 

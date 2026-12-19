@@ -10,15 +10,24 @@
 
 **Phase:** Prototype / proof of concept (last updated 2026-12-09)
 
-Research is complete and the architecture is proposed. **A first version of the dashboard exists, running on mock data** ([Frontend design](../app/frontend/DESIGN.md#mock-data)). **The database is set up on Supabase** (16 tables, empty; see [Database](DATABASE.md)). **The backend has its Core, Infrastructure and Api layers and connects to Supabase** ([Backend guide](../app/backend/CLAUDE.md#project-layout)). **The collection pipeline runs on 500 mock tweets** (the Apify X actors were down when tested). There is no NLP code yet, and the dashboard is not yet connected to the backend.
+Research is complete and the architecture is proposed. **A first version of the dashboard exists, running on mock data** ([Frontend design](../app/frontend/DESIGN.md#mock-data)). **The database is set up on Supabase** (16 tables; see [Database](DATABASE.md)). **The backend has its Core, Infrastructure and Api layers and connects to Supabase** ([Backend guide](../app/backend/CLAUDE.md#project-layout)). **Collection and cleaning run on 500 mock tweets** (the Apify X actors were down when tested). There is no LLM labelling yet, and the dashboard is not yet connected to the backend.
 
-**Next up:** cleaning and language tagging, on 500 mock tweets while the Apify X actors are down (see the 2026-12-19 update). The real X collector follows once an actor works.
+**Next up:** LLM labelling of the 455 clean mock posts. First choose the LLM provider and models (open question 3). The real X collector follows once an Apify actor works.
 
 PakPulse is also the team's **Design and Analysis of Algorithms course project** (presentations in the last weeks of the semester). The plan is in [DAA course project](#daa-course-project).
 
 ## Update log
 
 Newest first. One entry per round of work: what changed and where to read about it.
+
+### 2026-12-19: Cleaning and language tagging (Hasaan)
+
+- **What:** the cleaning step ([D-024](DECISIONS.md#d-024-cleaning-rules-and-language-tagging-in-the-backend)): `TextNormaliser` and `LanguageDetector` (`PakPulse.Core/Cleaning/`), and `PostCleaner` (`PakPulse.Infrastructure/Cleaning/`), run by `POST /topics/{id}/clean`. It uses the DAA code: KMP counts keyword mentions, and Rabin-Karp fingerprints find near-copies.
+- **Database:** [004_post_keyword_hits.sql](../app/database/migrations/004_post_keyword_hits.sql) adds `posts.keyword_hits`. Run on Supabase on 2026-12-19.
+- **Mock data fixed:** the first mock file built ~470 posts from ~95 sentences, so cleaning dropped 271 of 500 as near-copies. The tweets now add varied follow-up sentences, places and figures (487 distinct texts of 500).
+- **Result on the mock topic (topic 5):** 455 clean, 45 near-copies dropped (20 from the 3 spam-bot clusters, 25 ordinary repeats). Languages: 204 English, 151 Roman Urdu, 83 Urdu, 17 mixed. Keyword hits: 204 clean posts have none, so dropping on keywords would have lost them. A second run changes nothing.
+- **Language check:** 93% correct on mock posts whose language is known; English, Urdu and Roman Urdu were all right, and the misses were code-mixed posts.
+- **Next:** LLM labelling (mood, stance, sarcasm + confidence), which needs the LLM provider (open question 3) and the request size limit for bin packing (open question 15).
 
 ### 2026-12-19: X collection on mock data, Apify actor tests (Hasaan)
 
@@ -34,7 +43,7 @@ Newest first. One entry per round of work: what changed and where to read about 
   - Three actors were overloaded at the same time, so the cause may be on X's side. Spent ≈ $0.01 in total (compute for the failed runs).
 - **Mock data instead, for now (Hasaan's call):** 500 fictional tweets about a fictional naval exercise ("Exercise Blue Horizon 26"), in xquik's output shape: English, Urdu, Roman Urdu and mixed, several narratives, sarcasm, off-topic noise and copy-paste spam clusters, plus 25 retweets and 5 repeated rows to exercise the filters. All accounts are invented. File: `PakPulse.Infrastructure/Collection/MockData/x-mock-tweets.json`.
 - **Code:** `XquikTweetParser` (one xquik row → common post format; skips retweets), `MockXCollector` (reads the mock file through that parser), `CollectionRunner` (opens a round, collects, saves, logs `pipeline_runs` and any cost in `spend_entries`) and the first endpoints ([Backend guide → API endpoints](../app/backend/CLAUDE.md#api-endpoints)).
-- **Loaded into Supabase:** topic 4, "Pak Navy: Exercise Blue Horizon (MOCK DATA)", with 10 keywords. Round 1 was a 100-post test run; round 2 the full file. Result: 500 posts, 599 raw rows, 599 metric rows.
+- **Loaded into Supabase:** "Pak Navy: Exercise Blue Horizon (MOCK DATA)", with 10 keywords. Round 1 was a 100-post test run; round 2 the full file. Result: 500 posts. (Reloaded as topic 5 after the cleaning update below made the mock text more varied.)
 - **Next:** cleaning and language tagging on these 500 posts. Retry xquik later; when it works, write `ApifyXCollector` (same parser) and swap it in for `MockXCollector` in `DependencyInjection.cs`.
 
 ### 2026-12-19: DAA algorithms written (Hasaan)
@@ -120,7 +129,7 @@ Newest first. One entry per round of work: what changed and where to read about 
 - [ ] 3. Set up accounts and spending caps (Apify / twitterapi.io, Threads API app, LLM provider).
 - [ ] 4. Repo scaffolding: database *done (Supabase, 2026-10-20)*; backend Core layer *done (2026-11-11)*, Infrastructure *done (2026-11-16)*, Api with database health check *done (2026-11-16)*; NLP service depends on [D-010](DECISIONS.md#d-010-add-a-python-nlp-service).
 - [ ] 5. Collectors (X first, then Instagram, then Threads), each tested on 100 posts. *In progress: collection pipeline built and running on 500 mock tweets (2026-12-19); the real X collector waits on a working Apify actor.*
-- [ ] 6. Cleaning + language tagging.
+- [x] 6. Cleaning + language tagging (2026-12-19, on mock data; [D-024](DECISIONS.md#d-024-cleaning-rules-and-language-tagging-in-the-backend)).
 - [ ] 7. LLM labelling (mood, stance, sarcasm + confidence).
 - [ ] 8. Embeddings + narrative grouping.
 - [ ] 9. Daily brief generation.
@@ -135,7 +144,7 @@ The algorithms and how they are analysed: [Architecture → Algorithms](ARCHITEC
 - [x] Project description drafted for the course post (2026-12-09).
 - [ ] Get the course's project requirements document and update this plan to match (open question 16).
 - [ ] Decide where the algorithm code and benchmarks live (open question 13). *Code: `PakPulse.Core/Algorithms/` (2026-12-19). Benchmarks: still open.*
-- [x] String matching: naïve, KMP and Rabin-Karp, with keyword matching and copy-paste detection (code 2026-12-19; not yet wired into the pipeline).
+- [x] String matching: naïve, KMP and Rabin-Karp, with keyword matching and copy-paste detection (code 2026-12-19; used in the cleaning step since 2026-12-19).
 - [x] Greedy bin packing: First Fit and First Fit Decreasing for LLM batches (code 2026-12-19).
 - [x] Top-K with a min-heap (code 2026-12-19).
 - [ ] Benchmarks on post data at increasing sizes (mock data until the collection rounds are saved).

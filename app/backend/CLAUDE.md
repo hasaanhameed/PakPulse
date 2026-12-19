@@ -68,8 +68,8 @@ These follow the milestones in [Progress](../../docs/PROGRESS.md#prototype-miles
 app/backend/
 ├── PakPulse.slnx              ← solution: groups the projects
 └── src/
-    ├── PakPulse.Core/            ← entities (one per table), enums (one per allowed-values list), Algorithms/ (DAA course algorithms) and Collection/ (ISourceCollector and the common post format); no packages
-    ├── PakPulse.Infrastructure/  ← database access: DbContext, one configuration per table, enum converter; Collection/ (the X collector and its parser, mock data, PostIngestion, CollectionRunner)
+    ├── PakPulse.Core/            ← entities (one per table), enums (one per allowed-values list), Algorithms/ (DAA course algorithms) Collection/ (ISourceCollector and the common post format) and Cleaning/ (text normaliser, language detector); no packages
+    ├── PakPulse.Infrastructure/  ← database access: DbContext, one configuration per table, enum converter; Collection/ (the X collector and its parser, mock data, PostIngestion, CollectionRunner); Cleaning/PostCleaner
     └── PakPulse.Api/             ← the app you run: Program.cs (startup + endpoints); reads the connection string from user secrets
 ```
 
@@ -85,6 +85,7 @@ First endpoints (2026-12-19), for loading data. Provisional: the dashboard's end
 | `POST /topics` | Creates a topic with keywords: `{ "name", "description", "keywords": [{ "keyword", "language" }] }` |
 | `GET /topics` | Lists topics with keyword, post and round counts |
 | `POST /topics/{id}/collect?maxPosts=100&test=true` | Runs one collection round through the registered X collector (mock data for now) |
+| `POST /topics/{id}/clean` | Cleans the topic's new posts and tags their language ([D-024](../../docs/DECISIONS.md#d-024-cleaning-rules-and-language-tagging-in-the-backend)); safe to run again |
 
 **X source:** `DependencyInjection.cs` registers `MockXCollector`, which reads `Collection/MockData/x-mock-tweets.json` (500 fictional tweets in the xquik Apify actor's output shape). When the actor works, add `ApifyXCollector` using the same `XquikTweetParser` and change that one registration.
 
