@@ -1,10 +1,13 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PakPulse.Infrastructure.Briefs;
 using PakPulse.Infrastructure.Cleaning;
+using PakPulse.Core.Enums;
 using PakPulse.Infrastructure.Collection;
+using PakPulse.Infrastructure.Data;
 using PakPulse.Infrastructure.Embeddings;
 using PakPulse.Infrastructure.Labelling;
 using PakPulse.Infrastructure.Narratives;
@@ -22,8 +25,11 @@ public sealed class PipelineWorker(PipelineQueue queue, IServiceScopeFactory sco
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        await CloseInterruptedRunsAsync(stoppingToken);
+
         await foreach (var topicId in queue.ReadAllAsync(stoppingToken))
         {
+            queue.Started(topicId);
             try
             {
                 // A background service lives for the whole app, but the database context is per request ("scoped"),
@@ -50,5 +56,23 @@ public sealed class PipelineWorker(PipelineQueue queue, IServiceScopeFactory sco
                 queue.Done(topicId);
             }
         }
+    }
+
+    /// <summary>
+    /// The queue lives in memory, so a restart loses any run that was going. Its steps would stay "running" in the
+    /// database for ever; mark them failed instead, so the dashboard shows what happened.
+    /// </summary>
+    private async Task CloseInterruptedRunsAsync(CancellationToken cancellationToken)
+    {
+        using var scope = scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PakPulseDbContext>();
+        var now = DateTime.UtcNow;
+        int runs = await db.PipelineRuns.Where(r => r.Status == PipelineStatus.Running)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, PipelineStatus.Failed)
+                .SetProperty(r => r.Error, "Stopped: the backend restarted during this step.")
+                .SetProperty(r => r.FinishedAt, now), cancellationToken);
+        int rounds = await db.CollectionRounds.Where(r => r.Status == RoundStatus.Running)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, RoundStatus.Failed).SetProperty(r => r.FinishedAt, now), cancellationToken);
+        if (runs + rounds > 0) logger.LogWarning("Marked {Runs} interrupted steps and {Rounds} rounds as failed", runs, rounds);
     }
 }

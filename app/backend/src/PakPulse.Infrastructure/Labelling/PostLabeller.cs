@@ -106,6 +106,7 @@ public class PostLabeller(PakPulseDbContext db, ILlmClient llm, IOptions<GroqOpt
                     }
                 }
 
+                run.ItemsOut = labelled;   // progress so far, shown on the dashboard while the run goes on
                 await db.SaveChangesAsync(cancellationToken);   // keep each batch, even if a later one fails
             }
 

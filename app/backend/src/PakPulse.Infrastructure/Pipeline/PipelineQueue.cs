@@ -11,6 +11,7 @@ public sealed class PipelineQueue
 {
     private readonly Channel<long> _channel = Channel.CreateUnbounded<long>();
     private readonly HashSet<long> _busy = [];
+    private (long TopicId, DateTime Since)? _running;
 
     /// <summary>False if the topic is already queued or running.</summary>
     public bool TryEnqueue(long topicId)
@@ -25,10 +26,29 @@ public sealed class PipelineQueue
         lock (_busy) return _busy.Contains(topicId);
     }
 
+    /// <summary>"running", "queued" (waiting behind another topic) or "idle", and when the running one started.</summary>
+    public (string State, DateTime? Since) StateOf(long topicId)
+    {
+        lock (_busy)
+        {
+            if (_running is { } r && r.TopicId == topicId) return ("running", r.Since);
+            return _busy.Contains(topicId) ? ("queued", null) : ("idle", null);
+        }
+    }
+
+    internal void Started(long topicId)
+    {
+        lock (_busy) _running = (topicId, DateTime.UtcNow);
+    }
+
     internal IAsyncEnumerable<long> ReadAllAsync(CancellationToken cancellationToken) => _channel.Reader.ReadAllAsync(cancellationToken);
 
     internal void Done(long topicId)
     {
-        lock (_busy) _busy.Remove(topicId);
+        lock (_busy)
+        {
+            _busy.Remove(topicId);
+            if (_running?.TopicId == topicId) _running = null;
+        }
     }
 }
