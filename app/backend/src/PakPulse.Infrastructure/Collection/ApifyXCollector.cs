@@ -49,24 +49,66 @@ public class ApifyXCollector(HttpClient http, IOptions<ApifyOptions> options, IL
     public async Task<CollectionResult> CollectAsync(CollectionRequest request, CancellationToken cancellationToken = default)
     {
         var o = options.Value;
-        if (string.IsNullOrWhiteSpace(o.Token))
-            throw new InvalidOperationException("Apify:Token is missing. Set it with dotnet user-secrets.");
-
         var keywords = request.Keywords.Select(k => k.Trim()).Where(k => k.Length > 0).Distinct().ToList();
         var handles = request.AccountHandles.Select(h => h.Trim().TrimStart('@')).Where(h => h.Length > 0).Distinct().ToList();
         if (keywords.Count + handles.Count == 0) throw new InvalidOperationException("The topic has no keywords or key accounts to collect.");
         bool lance = o.Actor.StartsWith("lance_api", StringComparison.OrdinalIgnoreCase);
 
-        // Start the run. maxTotalChargeUsd is Apify's own hard cap: it cannot spend more than this.
-        var cap = o.MaxChargeUsdPerRun.ToString(CultureInfo.InvariantCulture);
         object input = lance
             // One search per keyword (and one per key account), sharing the round's post limit, newest first.
             ? LanceInput(keywords, handles, o.QueryType, Math.Clamp((int)Math.Ceiling(request.MaxPosts / (double)(keywords.Count + handles.Count)), 1, o.MaxResultsPerQuery))
             // xquik: search terms (accounts as from:handle) with one limit for the whole run
             : new { searchTerms = keywords.Concat(handles.Select(h => $"from:{h}")).ToList(), queryType = o.QueryType, maxItems = request.MaxPosts };
-        var started = await SendAsync(HttpMethod.Post, $"acts/{o.Actor}/runs?maxTotalChargeUsd={cap}", input, cancellationToken);
+        var (posts, cost, runId) = await RunAsync(input, lance, $"{keywords.Count + handles.Count} searches, up to {request.MaxPosts} posts", cancellationToken);
+
+        if (posts.Count == 0)
+            throw new CollectionFailedException($"Apify run {runId} returned no tweets (cost ${cost:0.0000}). The actor may be busy: try again later.", cost);
+
+        // lance_api's searches return about half their English results as empty shells: an id and a link but no text
+        // or date (seen 2026-12-19). Looking those tweets up by link fills them in.
+        if (lance)
+        {
+            var empty = posts.Where(p => p.Text.Length == 0 && p.Url != null).ToList();
+            if (empty.Count > 0)
+            {
+                var (filled, lookupCost) = await LookupAsync(empty.Select(p => p.Url!).ToList(), cancellationToken);
+                cost += lookupCost;
+                var byId = filled.Where(p => p.Text.Length > 0).ToDictionary(p => p.PlatformPostId);
+                posts = posts.Select(p => byId.GetValueOrDefault(p.PlatformPostId) ?? p).ToList();
+                logger.LogInformation("Filled in {Filled} of {Empty} empty tweets by link", empty.Count(p => byId.ContainsKey(p.PlatformPostId)), empty.Count);
+            }
+        }
+
+        return new CollectionResult { Posts = posts, CostUsd = cost };
+    }
+
+    /// <summary>Fetches tweets by their links (lance_api). Used to fill in tweets a search returned without text.</summary>
+    public async Task<(List<CollectedPost> Posts, decimal CostUsd)> LookupAsync(IReadOnlyList<string> urls, CancellationToken cancellationToken = default)
+    {
+        var posts = new List<CollectedPost>();
+        decimal cost = 0;
+        foreach (var chunk in urls.Distinct().Chunk(200))
+        {
+            var (found, chunkCost, _) = await RunAsync(new { tweetUrls = chunk }, lance: true, $"{chunk.Length} lookups", cancellationToken);
+            posts.AddRange(found);
+            cost += chunkCost;
+        }
+        return (posts, cost);
+    }
+
+    /// <summary>Starts one actor run, waits for it, and returns its parsed posts and cost.</summary>
+    private async Task<(List<CollectedPost> Posts, decimal Cost, string RunId)> RunAsync(object input, bool lance, string what, CancellationToken cancellationToken)
+    {
+        var o = options.Value;
+        if (string.IsNullOrWhiteSpace(o.Token))
+            throw new InvalidOperationException("Apify:Token is missing. Set it with dotnet user-secrets.");
+        var actor = lance ? "lance_api~x-tweet-scraper-api" : o.Actor;
+
+        // Start the run. maxTotalChargeUsd is Apify's own hard cap: it cannot spend more than this.
+        var cap = o.MaxChargeUsdPerRun.ToString(CultureInfo.InvariantCulture);
+        var started = await SendAsync(HttpMethod.Post, $"acts/{actor}/runs?maxTotalChargeUsd={cap}", input, cancellationToken);
         var runId = started.GetProperty("id").GetString()!;
-        logger.LogInformation("Apify run {RunId} ({Actor}) started: {Terms} searches, up to {Max} posts, cap ${Cap}", runId, o.Actor, keywords.Count + handles.Count, request.MaxPosts, cap);
+        logger.LogInformation("Apify run {RunId} ({Actor}) started: {What}, cap ${Cap}", runId, actor, what, cap);
 
         // Wait for it to finish. waitForFinish makes Apify hold each check open for up to 60 seconds.
         var deadline = DateTime.UtcNow.AddMinutes(o.TimeoutMinutes);
@@ -92,12 +134,8 @@ public class ApifyXCollector(HttpClient http, IOptions<ApifyOptions> options, IL
             posts.AddRange(page.RootElement.EnumerateArray().Select(row => lance ? LanceTweetParser.Parse(row) : XquikTweetParser.Parse(row)).OfType<CollectedPost>());
             if (rows < PageSize) break;
         }
-
-        if (posts.Count == 0)
-            throw new CollectionFailedException($"Apify run {runId} returned no tweets (cost ${cost:0.0000}). The actor may be busy: try again later.", cost);
-
         logger.LogInformation("Apify run {RunId}: {Posts} posts, ${Cost}", runId, posts.Count, cost);
-        return new CollectionResult { Posts = posts, CostUsd = cost };
+        return (posts, cost, runId);
     }
 
     /// <summary>lance_api rejects empty lists, so a list is sent only when it has something in it.</summary>
