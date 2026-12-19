@@ -20,6 +20,13 @@ PakPulse is also the team's **Design and Analysis of Algorithms course project**
 
 Newest first. One entry per round of work: what changed and where to read about it.
 
+### 2026-12-19: Real X collector (Hasaan)
+
+- **What:** `ApifyXCollector` runs the xquik actor with the topic's keywords (and `from:handle` for key accounts), latest first, waits for it, reads all results and parses them with the same `XquikTweetParser` as the mock. Each run has Apify's own hard charge cap (`Apify:MaxChargeUsdPerRun`, $1 by default). `Collection:XSource` picks `apify` or `mock`; it stays `mock` until the demo topic exists.
+- **Failed runs still cost money:** a run that returns nothing now raises `CollectionFailedException` with its cost, and the cost is saved as a spend entry anyway. The collect endpoint answers 502 with the reason instead of an error page.
+- **Test:** a 100-tweet run on a separate test topic ("pakistan army", "پاک فوج", "pak fauj", cap $0.05) got nothing: xquik's own service was busy for 6 minutes (HTTP 503 from X for every search), 4 minutes after the successful 20-tweet test. Cost $0.0055. The empty test topic was deleted.
+- **Risk:** xquik works but is often overloaded. Collecting ~6,000 tweets may need several tries at quieter times, or a second actor as a fallback (`altimis/scweet` allows a 3,000-tweet trial on the free plan).
+
 ### 2026-12-19: xquik actor works (Hasaan)
 
 - **Test:** 20 tweets for "pakistan army" (latest first) from `xquik/x-tweet-scraper` in 46 seconds, for $0.0035 in total. Earlier the same day the actor's own service was overloaded.
@@ -211,7 +218,7 @@ Prototype budget: **Rs 2,000 (one-off)**. All figures are in Pakistani Rupees at
 
 | Item | Estimated | Actual |
 |---|---|---|
-| X data (~5,000 tweets) | Rs 200–550 | ≈ Rs 2 so far (actor tests, from Apify's free credit) |
+| X data (~5,000 tweets) | Rs 200–550 | ≈ Rs 6 so far (actor tests, ≈ $0.02 from Apify's free credit) |
 | Instagram data (~500–1,000 posts) | Rs 400–750 | |
 | Threads | Free (official API); fallback ~Rs 250–650 | |
 | AI analysis | Rs 300–800 | Rs 0 so far (Groq free plan; labelling 455 posts would be ≈ Rs 6 at list price) |

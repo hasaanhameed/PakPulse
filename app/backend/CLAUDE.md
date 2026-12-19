@@ -97,7 +97,7 @@ First endpoints (2026-12-19), for loading data. Provisional: the dashboard's end
 | `POST /topics/{id}/pipeline` | "Collect now": queues collect, clean, label, embed, narratives and brief to run in the background (`PipelineWorker`). 202 = started, 409 = already running. Round size: `Collection:MaxPostsPerRound` |
 | `GET /dashboard?topicId=` | Everything the dashboard shows, in its own shapes (`app/frontend/src/lib/types.ts`); without `topicId`, the newest active topic. Off-topic posts and test rounds are left out |
 
-**X source:** `DependencyInjection.cs` registers `MockXCollector`, which reads `Collection/MockData/x-mock-tweets.json` (500 fictional tweets in the xquik Apify actor's output shape). When the actor works, add `ApifyXCollector` using the same `XquikTweetParser` and change that one registration.
+**X source:** `Collection:XSource` in `appsettings.json` picks the collector. `mock` (`MockXCollector`) reads `Collection/MockData/x-mock-tweets.json`, 500 fictional tweets in the xquik actor's output shape. `apify` (`ApifyXCollector`) runs the xquik actor on Apify for real tweets, with a hard charge cap per run (`Apify:MaxChargeUsdPerRun`). Both use `XquikTweetParser`. For a one-off real run without changing the file: start the API with `Collection__XSource=apify`.
 
 ## Database schema
 
@@ -126,6 +126,6 @@ The tables already exist in Supabase. What each one holds, the allowed values an
   Run it from `src/PakPulse.Api`. User secrets are stored outside the repo, in your user profile, so they can never be committed by accident. `Maximum Pool Size=10` keeps us under the pooler's connection limit.
 - **Or edit the file directly:** the same setting lives in `%APPDATA%\Microsoft\UserSecrets\<UserSecretsId>\secrets.json` (the id is in `PakPulse.Api.csproj`), as `{ "ConnectionStrings:PakPulse": "<the string above>" }`.
 - Committed config (`appsettings.json`) may hold the connection string **without** the password, or nothing at all.
-- **Other secrets** go in user secrets the same way: `Apify:Token` (Apify, not used until the real X collector) and `Groq:ApiKey` (labelling, narrative names). Non-secret settings (Groq models, prices, labelling batch sizes, review threshold, embedding model folder, narrative settings, exchange rate) are in `appsettings.json`.
+- **Other secrets** go in user secrets the same way: `Apify:Token` (the real X collector) and `Groq:ApiKey` (labelling, narrative names). Non-secret settings (Groq models, prices, labelling batch sizes, review threshold, embedding model folder, narrative settings, exchange rate) are in `appsettings.json`.
 - **Embedding model (one-time download, not a secret):** put `model.onnx` (470 MB) and `sentencepiece.bpe.model` from the `onnx` folder of [intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small/tree/main/onnx) into `~/.pakpulse/models/multilingual-e5-small/` (on Windows `C:\Users\<you>\.pakpulse\...`). The embed step says so if they are missing.
 - **If `/health/db` fails with `tenant/user ... not found`,** the Supabase project has probably paused itself. Free projects pause after 7 days without use. Open the project in the Supabase dashboard and click **Restore**, wait until it is running, then try again.
