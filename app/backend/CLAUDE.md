@@ -97,7 +97,7 @@ First endpoints (2026-12-19), for loading data. Provisional: the dashboard's end
 | `POST /topics/{id}/pipeline` | "Collect now": queues collect, clean, label, embed, narratives and brief to run in the background (`PipelineWorker`). 202 = started, 409 = already running. Round size: `Collection:MaxPostsPerRound` |
 | `GET /dashboard?topicId=` | Everything the dashboard shows, in its own shapes (`app/frontend/src/lib/types.ts`); without `topicId`, the newest active topic. Off-topic posts and test rounds are left out |
 
-**X source:** `ApifyXCollector` runs the xquik actor on Apify for real tweets and parses them with `XquikTweetParser`. Every run has a hard charge cap (`Apify:MaxChargeUsdPerRun`); a round collects up to `Collection:MaxPostsPerRound` posts (150 for now). The mock collector and its 500 fictional tweets were removed on 2026-12-19.
+**X source:** `ApifyXCollector` runs an Apify actor for real tweets: `lance_api/x-tweet-scraper-api` by default (`LanceTweetParser`, one search per keyword, up to `Apify:MaxResultsPerQuery` = 19 on the free plan), or xquik (`XquikTweetParser`), chosen by `Apify:Actor` ([D-027](../../docs/DECISIONS.md#d-027-collect-x-posts-with-the-lance_api-apify-actor)). Every run has a hard charge cap (`Apify:MaxChargeUsdPerRun`); a round collects up to `Collection:MaxPostsPerRound` posts (150 for now). The mock collector and its 500 fictional tweets were removed on 2026-12-19.
 
 ## Database schema
 

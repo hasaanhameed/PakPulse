@@ -43,6 +43,7 @@
 | [D-024](#d-024-cleaning-rules-and-language-tagging-in-the-backend) | Cleaning rules and language tagging in the backend | Accepted |
 | [D-025](#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend) | Label posts with Groq (gpt-oss-20b) from the backend | Accepted |
 | [D-026](#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model) | Narratives in the backend with a local open-source embedding model | Accepted |
+| [D-027](#d-027-collect-x-posts-with-the-lance_api-apify-actor) | Collect X posts with the lance_api Apify actor | Accepted |
 
 ---
 
@@ -269,6 +270,15 @@
 - **Consequences:** No cost, no second service, and all steps in one language. On the mock data: 93% of posts in the right narrative (answer key from the mock generator), with every narrative mixing English, Urdu and Roman Urdu posts; 455 posts embedded in 6 seconds. The mock tweets reuse sentences, so real data will score lower and must be re-checked. Each developer downloads the model once. D-010 is superseded for the prototype.
 - **Alternatives considered:** the Python service with BERTopic (D-010; more setup); an embeddings API (paid, and Groq has none); having the LLM group the posts (limited by the free plan's tokens per minute); average-linkage grouping (98% on the mock data but too slow for ~6,000 posts without a library); the larger `bge-m3` model (2 GB, kept as a fallback).
 - **See also:** [Architecture → Components](ARCHITECTURE.md#components) · [Progress](PROGRESS.md)
+
+### D-027 Collect X posts with the lance_api Apify actor
+
+- **Date:** 2026-12-19 · **Status:** Accepted (Hasaan asked for a more reliable source)
+- **Context:** [D-002](#d-002-use-ready-made-scraping-services-for-x-and-instagram) chose a pay-per-result service for X; open question 6 left the provider open. `xquik/x-tweet-scraper` was tried first, but on 2026-12-19 most of its runs returned nothing because its own service was busy (HTTP 503 from X); its "99% succeeded" figure counts those empty runs. twitterapi.io announced it was shut down the same day. `apidojo/tweet-scraper` (the most used, reliable actor) needs a paid Apify plan ($19 a month) because the free plan can't call it through the API. The official X API ([D-004](#d-004-do-not-use-the-official-x-api-for-now)) costs about $0.005 a post, ~16× more.
+- **Decision:** Collect X posts with `lance_api/x-tweet-scraper-api` on Apify: one search per keyword (and one per key account), latest first, up to 19 posts per keyword on the free plan, $0.30 per 1,000 posts. `ApifyXCollector` still supports xquik, chosen by `Apify:Actor`.
+- **Consequences:** It worked first time (39 posts in 18 seconds in a test; 90 posts for the Navy topic's ten keywords in about a minute). ~6,000 posts cost about $1.80, inside Apify's free $5 a month. A round can't pass 19 posts per keyword on the free plan, so niche keywords give fewer posts (Navy: 90 of 150). Reliability over many days is still to be seen; the fallbacks are a paid Apify plan with `apidojo`, or the official X API.
+- **Alternatives considered:** xquik (unreliable today), `danek/twitter-scraper` (returned 0 posts in a test), `altimis/scweet` (also at capacity; 3,000-post trial), twitterapi.io (shut down), `apidojo` on a paid plan, the official X API.
+- **See also:** [Progress](PROGRESS.md) · [Backend guide](../app/backend/CLAUDE.md#api-endpoints)
 
 ---
 

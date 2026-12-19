@@ -20,6 +20,13 @@ PakPulse is also the team's **Design and Analysis of Algorithms course project**
 
 Newest first. One entry per round of work: what changed and where to read about it.
 
+### 2026-12-19: Switched the X scraper to lance_api (Hasaan)
+
+- **Why:** xquik kept returning nothing (its service busy); twitterapi.io shut down the same day; the reliable `apidojo` actor needs a $19/month Apify plan. Decision: [D-027](DECISIONS.md#d-027-collect-x-posts-with-the-lance_api-apify-actor).
+- **Test:** `lance_api` returned 39 posts in 18 seconds for three Navy keywords ($0.011); `danek` returned none. The new `LanceTweetParser` parsed 38 of 39 rows (one was an empty-search placeholder, skipped).
+- **First real round:** the Navy topic collected 90 posts in about a minute (some Roman Urdu keywords had almost no recent posts); cleaning kept 46, dropping 44 copy-paste repeats. The other topics follow in the queue.
+- **Fixed on the way:** lance_api rejects an empty account list, so lists are only sent when they have items (the failed tries were refused before running, at no cost).
+
 ### 2026-12-19: Collection progress on Topic setup (Hasaan)
 
 - **What:** the collection panel shows where a run is: a progress bar and a vertical timeline of five steps in plain words (collecting posts, cleaning, reading posts with AI, finding the main storylines, writing the brief). Circles and lines are highlighted up to the current step; labelling shows "60 of 150 posts read"; a failed step says why in plain words; a topic waiting behind another says "Waiting to start". The page refreshes itself every 5 seconds while a run is going.
@@ -255,7 +262,7 @@ Budget tips:
 | 3 | **LLM provider and models** for labelling and briefs ([D-012](DECISIONS.md#d-012-two-tier-llm-via-api)). | Resolved 2026-12-19: Groq, `gpt-oss-20b` for labels, `gpt-oss-120b` for the brief ([D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)) |
 | 4 | **Versions.** | Resolved: .NET 10 ([Phase 1 plan](PHASE1_DATABASE_PLAN.md)); Next.js App Router and Node 20.9+ ([D-019](DECISIONS.md#d-019-frontend-stack-app-router-css-modules-recharts)) |
 | 5 | **Frontend styling.** | Resolved: CSS Modules, no component library ([D-019](DECISIONS.md#d-019-frontend-stack-app-router-css-modules-recharts)); logo chosen 2026-10-20; look and feel 2026-10-22 ([D-022](DECISIONS.md#d-022-dashboard-look-the-forest-frame)) |
-| 6 | **X scraping provider:** Apify or twitterapi.io ([D-002](DECISIONS.md#d-002-use-ready-made-scraping-services-for-x-and-instagram)). | Leaning Apify with the `xquik/x-tweet-scraper` actor (2026-12-19), not yet confirmed: it was down when tested. Mock data meanwhile |
+| 6 | **X scraping provider:** Apify or twitterapi.io ([D-002](DECISIONS.md#d-002-use-ready-made-scraping-services-for-x-and-instagram)). | Resolved 2026-12-19: Apify with the `lance_api/x-tweet-scraper-api` actor ([D-027](DECISIONS.md#d-027-collect-x-posts-with-the-lance_api-apify-actor)) |
 | 7 | **Auth:** does the prototype need a login, or is it single-user and local? | Open |
 | 8 | **`.gitignore`.** | Resolved 2026-10-20: root `.gitignore` added (app/frontend keeps its own) |
 | 9 | **Review-queue confidence threshold** ([Flow → Human review loop](FLOW.md#human-review-loop)). | Open. Placeholder 0.6 in `appsettings.json` sends only 2 of 455 mock posts to review; a higher value, or a random sample, may be needed to build the test set |
