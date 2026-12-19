@@ -22,8 +22,7 @@ var builder = WebApplication.CreateBuilder(args);
 // The connection string comes from user secrets on each laptop, never from committed files.
 var connectionString = builder.Configuration.GetConnectionString("PakPulse")
     ?? throw new InvalidOperationException("Connection string 'PakPulse' is missing. Set it with dotnet user-secrets.");
-// Register the database and services (DI). Collection:XSource picks the X collector: "apify" (real) or "mock".
-builder.Services.AddInfrastructure(connectionString, builder.Configuration["Collection:XSource"] ?? "mock");
+builder.Services.AddInfrastructure(connectionString);   // register the database and services (DI)
 
 // Options pattern: copy config sections into typed settings classes. Groq:ApiKey comes from user secrets.
 builder.Services.Configure<GroqOptions>(builder.Configuration.GetSection("Groq"));

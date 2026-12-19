@@ -29,7 +29,7 @@ public class ApifyOptions
 /// <summary>
 /// Collects X posts through the xquik Apify actor (D-001: no scraping of our own; D-002: a pay-per-result service).
 /// Starts a run with the topic's keywords (and "from:handle" for key accounts), waits for it, reads the results and
-/// turns each row into the common post format with <see cref="XquikTweetParser"/>, the same parser the mock data uses.
+/// turns each row into the common post format with <see cref="XquikTweetParser"/>.
 /// Retweets are left out by the actor and the parser (D-007). The run's cost is returned and saved as a spend entry.
 /// </summary>
 public class ApifyXCollector(HttpClient http, IOptions<ApifyOptions> options, ILogger<ApifyXCollector> logger) : ISourceCollector

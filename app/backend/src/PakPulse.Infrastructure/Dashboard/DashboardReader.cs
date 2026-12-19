@@ -43,7 +43,7 @@ public sealed record DashboardView(TopicView Topic, OverviewView Overview, List<
 /// - Off-topic posts are left out: they are noise, not reaction to the topic.
 /// - "mixed" mood is shown as neutral (the dashboard has three moods; about 2% of posts).
 /// - Only full collection rounds are shown; test rounds are samples and would distort the round-by-round view.
-/// - Posts from a file import (the mock data) get no source link, because their links are made up.
+/// - Posts from a file import get no source link, because the file may not hold real links.
 /// </summary>
 public class DashboardReader(PakPulseDbContext db, IOptions<LabellingOptions> labelling, PipelineQueue pipeline)
 {

@@ -6,7 +6,7 @@ namespace PakPulse.Infrastructure.Collection;
 
 /// <summary>
 /// Turns one row of the xquik/x-tweet-scraper Apify actor's output (its default "legacy" shape)
-/// into the common post format. The mock data uses the same shape, so this code runs on both.
+/// into the common post format.
 /// The field names were checked against a real run on 2026-12-19 (20 tweets, all parsed).
 /// </summary>
 public static class XquikTweetParser
