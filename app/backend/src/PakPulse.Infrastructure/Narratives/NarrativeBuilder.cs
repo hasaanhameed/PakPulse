@@ -58,6 +58,7 @@ public class NarrativeBuilder(PakPulseDbContext db, ILlmClient llm, IOptions<Gro
 
         var posts = await db.Posts
             .Where(p => p.TopicId == topicId && p.Status == PostStatus.Clean && p.Embedding != null)
+            .Where(p => !p.Labels.Any(l => l.IsCurrent && l.Stance == Stance.OffTopic))   // off-topic posts are noise, not a narrative
             .OrderBy(p => p.Id)   // fixed order, so the same posts always give the same narratives
             .Select(p => new Item(p.Id, p.Text, p.Language ?? Language.Other, p.Likes + p.Reposts + p.Replies + p.Quotes, p.Embedding!.Embedding))
             .ToListAsync(cancellationToken);
