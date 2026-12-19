@@ -1,9 +1,11 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using PakPulse.Core.Briefs;
 using PakPulse.Core.Entities;
 using PakPulse.Core.Enums;
 using PakPulse.Infrastructure;
+using PakPulse.Infrastructure.Briefs;
 using PakPulse.Infrastructure.Cleaning;
 using PakPulse.Infrastructure.Collection;
 using PakPulse.Infrastructure.Data;
@@ -137,6 +139,35 @@ app.MapGet("/topics/{topicId:long}/narratives", async (long topicId, PakPulseDbC
                 .Select(np => new { np.Post.Id, np.Post.Text, np.Post.Url, np.Post.Likes, np.Post.Reposts }),
         })
         .ToListAsync());
+
+// ----- Daily brief -----
+
+// Writes today's brief for the topic (replacing today's earlier one, if any).
+app.MapPost("/topics/{topicId:long}/brief", async (long topicId, BriefWriter writer) =>
+{
+    try { return Results.Ok(await writer.RunAsync(topicId)); }
+    catch (KeyNotFoundException e) { return Results.NotFound(e.Message); }
+    catch (InvalidOperationException e) { return Results.BadRequest(e.Message); }
+    catch (HttpRequestException e) { return Results.Problem(e.Message, statusCode: StatusCodes.Status502BadGateway); }
+});
+
+// The topic's latest brief, as sections of claims, plus the posts it cites.
+app.MapGet("/topics/{topicId:long}/brief", async (long topicId, PakPulseDbContext db) =>
+{
+    var brief = await db.Briefs.Where(b => b.TopicId == topicId).OrderByDescending(b => b.BriefDate).ThenByDescending(b => b.Id)
+        .FirstOrDefaultAsync();
+    if (brief is null) return Results.NotFound("No brief yet.");
+
+    var posts = await db.BriefCitations.Where(c => c.BriefId == brief.Id)
+        .Select(c => new
+        {
+            c.Post.Id, c.Post.Text, c.Post.Url, c.Post.Language, c.Post.Likes,
+            Stance = c.Post.Labels.Where(l => l.IsCurrent).Select(l => l.Stance).FirstOrDefault(),
+            Sentiment = c.Post.Labels.Where(l => l.IsCurrent).Select(l => l.Sentiment).FirstOrDefault(),
+        })
+        .ToListAsync();
+    return Results.Ok(new { brief.Id, brief.BriefDate, brief.Model, brief.CreatedAt, Sections = BriefFormat.Parse(brief.ContentMarkdown), Posts = posts });
+});
 
 app.Run();
 
