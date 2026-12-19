@@ -5,6 +5,7 @@ using PakPulse.Core.Embeddings;
 using PakPulse.Core.Labelling;
 using PakPulse.Infrastructure.Embeddings;
 using PakPulse.Infrastructure.Narratives;
+using PakPulse.Infrastructure.Briefs;
 using PakPulse.Infrastructure.Cleaning;
 using PakPulse.Infrastructure.Collection;
 using PakPulse.Infrastructure.Data;
@@ -32,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<PostLabeller>();
         services.AddScoped<PostEmbedder>();
         services.AddScoped<NarrativeBuilder>();
+        services.AddScoped<BriefWriter>();
 
         // Singleton: one copy of the 470 MB embedding model for the whole app, loaded on first use.
         services.AddSingleton<IEmbedder, E5Embedder>();
