@@ -66,8 +66,8 @@ export interface Topic {
   keywords: Record<KeywordLanguage, string[]>;
   accounts: KeyAccount[];
   snapshots: Snapshot[];
-  /** "Collect now" status: whether a run is going, and the latest steps (newest first). Absent in mock data. */
-  pipeline?: { running: boolean; runs: PipelineRun[] };
+  /** "Collect now" status: running, queued behind another topic, or idle; when it started; the latest steps, newest first. */
+  pipeline?: { running: boolean; state: "running" | "queued" | "idle"; since: string | null; runs: PipelineRun[] };
 }
 
 export interface PipelineRun {

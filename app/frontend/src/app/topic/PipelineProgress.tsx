@@ -1,0 +1,151 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+
+import { formatNumber } from "@/lib/format";
+import type { PipelineRun, Topic } from "@/lib/types";
+import styles from "./PipelineProgress.module.css";
+
+// The pipeline's steps in words an analyst understands. Each covers one or more backend stages.
+const STEPS: { title: string; detail: string; stages: PipelineRun["stage"][] }[] = [
+  { title: "Collecting posts", detail: "Fetching the latest posts from X. This can take a few minutes when X is busy.", stages: ["collect"] },
+  { title: "Cleaning", detail: "Removing duplicates and copy-paste spam, and tagging each post's language.", stages: ["clean"] },
+  { title: "Reading posts with AI", detail: "Labelling each post's mood, stance and sarcasm.", stages: ["label"] },
+  { title: "Finding the main storylines", detail: "Grouping posts that say the same thing into narratives.", stages: ["embed", "narratives"] },
+  { title: "Writing the brief", detail: "Summarising today's picture, with links to the posts behind it.", stages: ["brief"] },
+];
+
+type StepState = "done" | "current" | "waiting" | "failed";
+
+/** The runs of the latest pipeline: newest first back to (and including) its "collect" step. */
+function latestPipeline(runs: PipelineRun[]): PipelineRun[] {
+  const start = runs.findIndex((r) => r.stage === "collect");
+  return start === -1 ? [] : runs.slice(0, start + 1);
+}
+
+/** Plain-words reason for a failed step. */
+function explain(error: string | null): string {
+  if (!error) return "The step stopped without a reason.";
+  if (error.includes("returned no tweets") || error.includes("busy"))
+    return "X didn't return any posts: the collection service was busy. Try again later; failed tries cost about half a cent.";
+  if (error.includes("rate limit"))
+    return "The AI's free daily allowance ran out. Posts not labelled yet are picked up by the next run.";
+  if (error.includes("too few")) return "Not enough posts yet to find storylines. Collect another round.";
+  return error.length > 160 ? `${error.slice(0, 160)}…` : error;
+}
+
+function minutesAgo(iso: string, now: number): string {
+  const mins = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60000));
+  return mins === 0 ? "just now" : mins === 1 ? "1 min ago" : `${mins} min ago`;
+}
+
+export function PipelineProgress({ pipeline }: { pipeline: NonNullable<Topic["pipeline"]> }) {
+  const router = useRouter();
+  const [now, setNow] = useState(() => Date.now());
+  const active = pipeline.state !== "idle";
+
+  // While a run is going, reload the page's data every 5 seconds so the steps move on their own.
+  useEffect(() => {
+    if (!active) return;
+    const timer = setInterval(() => {
+      setNow(Date.now());
+      router.refresh();
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [active, router]);
+
+  const runs = pipeline.state === "queued" ? [] : latestPipeline(pipeline.runs);
+  if (!active && runs.length === 0) return null;   // never collected
+
+  const states: StepState[] = STEPS.map((step) => {
+    const mine = runs.filter((r) => step.stages.includes(r.stage));
+    if (mine.some((r) => r.status === "failed")) return "failed";
+    if (mine.some((r) => r.status === "running")) return "current";
+    if (mine.length > 0 && step.stages.every((s) => mine.some((r) => r.stage === s && r.status === "succeeded"))) return "done";
+    if (mine.length > 0) return "current";   // part of the step done, the rest about to start
+    return "waiting";
+  });
+  // Between two steps nothing is "running" for a moment: show the next one as current.
+  if (pipeline.state === "running" && !states.includes("current") && !states.includes("failed")) {
+    const next = states.indexOf("waiting");
+    if (next !== -1) states[next] = "current";
+  }
+
+  const label = runs.find((r) => r.stage === "label");
+  const labelling = label?.status === "running" && label.itemsIn ? (label.itemsOut ?? 0) / label.itemsIn : 0;
+  const done = states.filter((s) => s === "done").length;
+  const share = pipeline.state === "queued" ? 0 : (done + (states[2] === "current" ? labelling : 0)) / STEPS.length;
+  const failed = states.indexOf("failed");
+  const finished = !active && failed === -1 && done === STEPS.length;
+  const startedAt = pipeline.since ?? runs.at(-1)?.startedAt ?? null;
+
+  const heading =
+    pipeline.state === "queued"
+      ? "Waiting to start"
+      : pipeline.state === "running"
+        ? `Step ${Math.min(done + 1, STEPS.length)} of ${STEPS.length}: ${STEPS[Math.min(done, STEPS.length - 1)].title}`
+        : failed !== -1
+          ? `Stopped at: ${STEPS[failed].title}`
+          : finished
+            ? "Last collection finished"
+            : "Last collection did not finish";
+
+  return (
+    <div className={styles.progress} role="status" aria-live="polite">
+      <div className={styles.head}>
+        <span className={styles.heading}>{heading}</span>
+        {startedAt && (
+          <span className={`${styles.when} tabular`} suppressHydrationWarning>
+            {active ? "Started" : "Ran"} {minutesAgo(startedAt, now)}
+          </span>
+        )}
+      </div>
+
+      <div
+        className={styles.bar}
+        role="progressbar"
+        aria-label="Collection progress"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(share * 100)}
+        data-failed={failed !== -1 || undefined}
+      >
+        <span style={{ width: `${Math.round(share * 100)}%` }} data-active={pipeline.state === "running" || undefined} />
+      </div>
+
+      {pipeline.state === "queued" ? (
+        <p className={styles.note}>Another topic is being collected first. This one starts automatically after it.</p>
+      ) : (
+        <ol className={styles.timeline}>
+          {STEPS.map((step, i) => {
+            const state = states[i];
+            const failedRun = runs.find((r) => step.stages.includes(r.stage) && r.status === "failed");
+            const status =
+              state === "done"
+                ? "Done"
+                : state === "failed"
+                  ? explain(failedRun?.error ?? null)
+                  : state === "current"
+                    ? i === 2 && label?.itemsIn
+                      ? `In progress: ${formatNumber(label.itemsOut ?? 0)} of ${formatNumber(label.itemsIn)} posts read`
+                      : `In progress. ${step.detail}`
+                    : "Waiting";
+            return (
+              // data-line: the line below this circle is highlighted once this step is done
+              <li key={step.title} className={styles.event} data-state={state} data-line={state === "done" || undefined}>
+                <span className={styles.dot} aria-hidden="true">
+                  {state === "done" ? "✓" : state === "failed" ? "!" : null}
+                </span>
+                <div className={styles.text}>
+                  <span className={styles.stepTitle}>{step.title}</span>
+                  <span className={styles.status}>{status}</span>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </div>
+  );
+}

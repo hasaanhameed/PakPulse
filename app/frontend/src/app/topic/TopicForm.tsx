@@ -6,7 +6,8 @@ import { saveTopic, startCollection } from "@/app/actions";
 import { PlatformIcon } from "@/components/PlatformIcon";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { ACCOUNT_CATEGORY_LABEL, KEYWORD_LANGUAGES, LANGUAGE_LABEL, PLATFORM_LABEL, PLATFORMS } from "@/lib/labels";
-import type { KeyAccount, KeywordLanguage, PipelineRun, Platform, Topic } from "@/lib/types";
+import type { KeyAccount, KeywordLanguage, Platform, Topic } from "@/lib/types";
+import { PipelineProgress } from "./PipelineProgress";
 import styles from "./topic.module.css";
 
 const KEYWORD_HINT: Record<KeywordLanguage, string> = {
@@ -77,19 +78,8 @@ function KeywordColumn({
   );
 }
 
-type CollectState = "idle" | "confirm" | "starting" | "started" | "failed";
+type CollectState = "idle" | "confirm" | "starting" | "failed";
 type SaveState = "unsaved" | "saving" | "saved" | "failed";
-
-const STAGE_LABEL: Record<PipelineRun["stage"], string> = {
-  collect: "Collect",
-  normalise: "Normalise",
-  clean: "Clean",
-  language_tag: "Language",
-  label: "Label",
-  embed: "Embed",
-  narratives: "Narratives",
-  brief: "Brief",
-};
 
 export function TopicForm({ topic }: { topic: Topic }) {
   const [name, setName] = useState(topic.name);
@@ -100,7 +90,7 @@ export function TopicForm({ topic }: { topic: Topic }) {
   const [save, setSave] = useState<SaveState>("unsaved");
   const [collect, setCollect] = useState<CollectState>("idle");
   const [error, setError] = useState<string | undefined>();
-  const running = topic.pipeline?.running ?? false;
+  const running = (topic.pipeline?.state ?? "idle") !== "idle";
 
   const keywordCount = KEYWORD_LANGUAGES.reduce((a, l) => a + keywords[l].length, 0);
   const touch = () => setSave("unsaved");
@@ -109,7 +99,7 @@ export function TopicForm({ topic }: { topic: Topic }) {
     setCollect("starting");
     const result = await startCollection(topic.id);
     setError(result.message);
-    setCollect(result.ok ? "started" : "failed");
+    setCollect(result.ok ? "idle" : "failed");
   };
 
   const addAccount = () => {
@@ -326,31 +316,11 @@ export function TopicForm({ topic }: { topic: Topic }) {
           ))}
         </ol>
 
-        {topic.pipeline && topic.pipeline.runs.length > 0 && (
-          <div>
-            <h3 className="eyebrow">{running ? "Running now" : "Latest run"}</h3>
-            <ol className={styles.snapshots}>
-              {topic.pipeline.runs.slice(0, 6).map((r, i) => (
-                <li key={i} className={styles.snapshot}>
-                  <div className={styles.snapshotHead}>
-                    <span className={styles.snapshotName}>{STAGE_LABEL[r.stage] ?? r.stage}</span>
-                    <span className="tabular">
-                      {r.status === "succeeded" ? `${formatNumber(r.itemsOut ?? 0)} out` : r.status}
-                    </span>
-                  </div>
-                  <p className="section-note tabular">
-                    {formatDateTime(r.startedAt)}
-                    {r.error ? ` · ${r.error}` : ""}
-                  </p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        )}
+        {topic.pipeline && <PipelineProgress pipeline={topic.pipeline} />}
 
         {collect === "idle" && (
           <button type="button" className="btn" onClick={() => setCollect("confirm")} disabled={running}>
-            {running ? "Collection running…" : "Collect now"}
+            {topic.pipeline?.state === "queued" ? "Waiting to start…" : running ? "Collection running…" : "Collect now"}
           </button>
         )}
         {collect === "confirm" && (
@@ -370,19 +340,6 @@ export function TopicForm({ topic }: { topic: Topic }) {
           </div>
         )}
         {collect === "starting" && <p className="section-note" role="status">Starting…</p>}
-        {collect === "started" && (
-          <div className={styles.confirm} role="status">
-            <p>
-              <strong>Collection started.</strong> It runs in the background (collect, clean, label, narratives, brief)
-              and can take several minutes. Reload this page to see its progress.
-            </p>
-            <div className={styles.confirmActions}>
-              <button type="button" className="btn btn-quiet" onClick={() => setCollect("idle")}>
-                OK
-              </button>
-            </div>
-          </div>
-        )}
         {collect === "failed" && (
           <div className={styles.error} role="alert">
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className={styles.errorIcon}>

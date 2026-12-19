@@ -1,0 +1,198 @@
+/* The collection progress panel on Topic setup: a bar plus the five steps in plain words. */
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.heading {
+  font-weight: 600;
+}
+
+.when {
+  color: var(--sage);
+  font-size: 13px;
+}
+
+.bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--moss-tint);
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--pine);
+  transition: width 0.6s ease;
+}
+
+/* A gentle pulse while it runs, so the bar reads as alive even inside a slow step. */
+.bar span[data-active] {
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+.bar[data-failed] span {
+  background: var(--kiln);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.65;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar span,
+  .bar span[data-active] {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* Vertical timeline: a circle per step, joined by lines. Circles and lines up to the current step are highlighted. */
+.timeline {
+  display: flex;
+  flex-direction: column;
+}
+
+.event {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding-bottom: 18px;
+}
+
+.event:last-child {
+  padding-bottom: 0;
+}
+
+/* The line from this circle down to the next one */
+.event:not(:last-child)::before {
+  position: absolute;
+  top: 22px;
+  bottom: 0;
+  left: 10px;
+  width: 2px;
+  background: var(--rule-strong);
+  content: "";
+}
+
+.event[data-line]::before {
+  background: var(--pine);
+}
+
+.dot {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--rule-strong);
+  border-radius: 50%;
+  background: var(--card);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 1px;
+}
+
+.stepTitle {
+  color: var(--sage);
+  font-size: 14px;
+}
+
+.status {
+  color: var(--sage);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* Done: filled circle with a tick */
+.event[data-state="done"] .dot {
+  border-color: var(--pine);
+  background: var(--pine);
+  color: var(--linen);
+}
+
+.event[data-state="done"] .stepTitle {
+  color: var(--forest);
+}
+
+/* In progress: a ring with a filled centre, gently pulsing */
+.event[data-state="current"] .dot {
+  border-color: var(--pine);
+  box-shadow: 0 0 0 4px var(--moss-tint);
+}
+
+.event[data-state="current"] .dot::after {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pine);
+  content: "";
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+.event[data-state="current"] .stepTitle {
+  color: var(--forest);
+  font-weight: 600;
+}
+
+.event[data-state="current"] .status {
+  color: var(--forest);
+}
+
+/* Failed: red circle with "!" */
+.event[data-state="failed"] .dot {
+  border-color: var(--kiln);
+  background: var(--kiln);
+  color: var(--linen);
+}
+
+.event[data-state="failed"] .stepTitle {
+  color: var(--forest);
+  font-weight: 600;
+}
+
+.event[data-state="failed"] .status {
+  color: var(--kiln);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .event[data-state="current"] .dot::after {
+    animation: none;
+  }
+}
+
+.note,
+.failNote {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.note {
+  color: var(--sage);
+}
+
+.failNote {
+  color: var(--kiln);
+}
