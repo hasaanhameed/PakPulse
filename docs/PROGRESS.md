@@ -20,6 +20,13 @@ PakPulse is also the team's **Design and Analysis of Algorithms course project**
 
 Newest first. One entry per round of work: what changed and where to read about it.
 
+### 2026-12-19: xquik actor works (Hasaan)
+
+- **Test:** 20 tweets for "pakistan army" (latest first) from `xquik/x-tweet-scraper` in 46 seconds, for $0.0035 in total. Earlier the same day the actor's own service was overloaded.
+- **Parser checked on real data:** all 20 rows parsed with dates, authors, links, text, engagement, replies (9), quotes with their text (3) and hashtags. One fix: images are in `mediaUrl` (the parser had taken the `t.co` short link).
+- **Seen in real posts:** besides English, Urdu and Roman Urdu, there are posts from across the border, some in Bengali written in English letters, and hostile or offensive posts. The language rules will tag Bengali in English letters as English or other, and the LLM's off-topic and stance labels have to cope with propaganda.
+- **Next:** `ApifyXCollector` (same parser) in place of `MockXCollector`, then the demo topic and keywords (open question 2).
+
 ### 2026-12-19: Dashboard saves to the backend (Hasaan)
 
 - **Topic form:** "Save topic" saves the name, description, keywords and key accounts (`PUT /topics/{id}`).
