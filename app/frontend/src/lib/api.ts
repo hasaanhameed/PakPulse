@@ -1,11 +1,11 @@
 import "server-only";
 
+import { cookies } from "next/headers";
 import { cache } from "react";
 
-import { API_URL, MOCK_LATENCY_MS, POSTS_PER_PAGE, TOPIC_ID, USE_MOCK_DATA } from "./config";
+import { API_URL, POSTS_PER_PAGE, TOPIC_COOKIE, TOPIC_ID } from "./config";
 import { EMOTIONS, LANGUAGES, PLATFORMS, SENTIMENTS, STANCES } from "./labels";
 import { engagementOf, isLowConfidence, lowestConfidence } from "./post-utils";
-import * as mock from "./mock";
 import type {
   Brief,
   Narrative,
@@ -19,7 +19,7 @@ import type {
 
 // The dashboard's only data source. Pages never fetch or import mock data themselves.
 // Everything comes from the backend's GET /dashboard in one response (see app/backend/CLAUDE.md),
-// or from the hand-written mock data when PAKPULSE_DATA=mock.
+// for the topic picked in the sidebar (a cookie), or PAKPULSE_TOPIC_ID, or the backend's newest active topic.
 
 interface DashboardData {
   topic: Topic;
@@ -32,15 +32,25 @@ interface DashboardData {
 
 // React's cache(): every function below calls loadData(), but within one page render it runs only once.
 const loadData = cache(async (): Promise<DashboardData> => {
-  if (USE_MOCK_DATA) {
-    await new Promise((resolve) => setTimeout(resolve, MOCK_LATENCY_MS));
-    return mock.data;
-  }
-  const url = `${API_URL}/dashboard${TOPIC_ID ? `?topicId=${encodeURIComponent(TOPIC_ID)}` : ""}`;
+  const topicId = (await cookies()).get(TOPIC_COOKIE)?.value ?? TOPIC_ID;
+  let url = `${API_URL}/dashboard${topicId ? `?topicId=${encodeURIComponent(topicId)}` : ""}`;
   // no-store: fetch fresh data on every request, since a collection or labelling run can change it at any time.
-  const res = await fetch(url, { cache: "no-store" });
+  let res = await fetch(url, { cache: "no-store" });
+  if (res.status === 404 && topicId) {
+    // The picked topic no longer exists: fall back to the newest active topic.
+    url = `${API_URL}/dashboard`;
+    res = await fetch(url, { cache: "no-store" });
+  }
   if (!res.ok) throw new Error(`The backend answered ${res.status} for ${url}. Is it running, and does a topic exist?`);
   return res.json();
+});
+
+/** Every topic, for the sidebar's picker. */
+export const getTopics = cache(async (): Promise<{ id: string; name: string }[]> => {
+  const res = await fetch(`${API_URL}/topics`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`The backend answered ${res.status} for /topics.`);
+  const topics: { id: number; name: string; isActive: boolean }[] = await res.json();
+  return topics.filter((t) => t.isActive).map((t) => ({ id: String(t.id), name: t.name }));
 });
 
 export async function getTopic(): Promise<Topic> {

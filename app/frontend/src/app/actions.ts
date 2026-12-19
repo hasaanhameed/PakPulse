@@ -1,8 +1,9 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { cookies } from "next/headers";
 
-import { API_URL, USE_MOCK_DATA } from "@/lib/config";
+import { API_URL, TOPIC_COOKIE } from "@/lib/config";
 import type { Emotion, KeyAccount, KeywordLanguage, Sentiment, Stance } from "@/lib/types";
 
 // Server Actions: functions that run on the Next.js server but can be called from client components
@@ -14,7 +15,6 @@ export interface ActionResult {
 }
 
 async function send(method: "PUT" | "POST", path: string, body?: unknown): Promise<ActionResult> {
-  if (USE_MOCK_DATA) return { ok: false, message: "The dashboard is showing mock data (PAKPULSE_DATA=mock), so nothing is saved." };
   try {
     const res = await fetch(`${API_URL}${path}`, {
       method,
@@ -27,6 +27,12 @@ async function send(method: "PUT" | "POST", path: string, body?: unknown): Promi
   } catch {
     return { ok: false, message: `Can't reach the backend at ${API_URL}. Is it running?` };
   }
+}
+
+/** Remembers the topic picked in the sidebar (for a year), then reloads the data. */
+export async function selectTopic(topicId: string): Promise<void> {
+  (await cookies()).set(TOPIC_COOKIE, topicId, { path: "/", maxAge: 60 * 60 * 24 * 365, httpOnly: true, sameSite: "lax" });
+  refresh();
 }
 
 export async function saveTopic(
