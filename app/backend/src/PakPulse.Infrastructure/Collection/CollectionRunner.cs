@@ -50,18 +50,7 @@ public class CollectionRunner(PakPulseDbContext db, ISourceCollector collector, 
 
             var saved = await ingestion.IngestAsync(round, collector.Platform, collector.Source, result.Posts, cancellationToken);
 
-            if (result.CostUsd > 0)
-            {
-                db.SpendEntries.Add(new SpendEntry
-                {
-                    PipelineRunId = run.Id,
-                    Service = SpendService.Apify,
-                    Units = result.Posts.Count,
-                    UnitType = "posts",
-                    CostUsd = result.CostUsd,
-                    UsdToPkrRate = decimal.TryParse(config["Budget:UsdToPkrRate"], CultureInfo.InvariantCulture, out var rate) ? rate : 278m,
-                });
-            }
+            AddSpend(run, result.Posts.Count, result.CostUsd);
 
             round.Status = RoundStatus.Completed;
             round.FinishedAt = run.FinishedAt = DateTime.UtcNow;
@@ -81,8 +70,23 @@ public class CollectionRunner(PakPulseDbContext db, ISourceCollector collector, 
             run.Status = PipelineStatus.Failed;
             round.FinishedAt = run.FinishedAt = DateTime.UtcNow;
             run.Error = ex.Message;
+            if (ex is CollectionFailedException failed) AddSpend(run, 0, failed.CostUsd);   // failed runs can still cost money
             await db.SaveChangesAsync(CancellationToken.None);
             throw;
         }
+    }
+
+    private void AddSpend(PipelineRun run, int posts, decimal costUsd)
+    {
+        if (costUsd <= 0) return;
+        db.SpendEntries.Add(new SpendEntry
+        {
+            PipelineRunId = run.Id,
+            Service = SpendService.Apify,
+            Units = posts,
+            UnitType = "posts",
+            CostUsd = costUsd,
+            UsdToPkrRate = decimal.TryParse(config["Budget:UsdToPkrRate"], CultureInfo.InvariantCulture, out var rate) ? rate : 278m,
+        });
     }
 }
