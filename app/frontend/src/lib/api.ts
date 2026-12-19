@@ -1,13 +1,11 @@
 import "server-only";
 
-import { MOCK_LATENCY_MS, POSTS_PER_PAGE } from "./config";
+import { cache } from "react";
+
+import { API_URL, MOCK_LATENCY_MS, POSTS_PER_PAGE, TOPIC_ID, USE_MOCK_DATA } from "./config";
 import { EMOTIONS, LANGUAGES, PLATFORMS, SENTIMENTS, STANCES } from "./labels";
 import { engagementOf, isLowConfidence, lowestConfidence } from "./post-utils";
-import { briefs } from "./mock/briefs";
-import { narratives, unclusteredBySnapshot } from "./mock/narratives";
-import { overview } from "./mock/overview";
-import { posts } from "./mock/posts";
-import { topic } from "./mock/topic";
+import * as mock from "./mock";
 import type {
   Brief,
   Narrative,
@@ -19,20 +17,38 @@ import type {
   Topic,
 } from "./types";
 
-// The dashboard's only data source. Every function here returns mock data for now.
-// When the backend API exists, replace each body with a fetch to its endpoint
-// (endpoints are TBD, see app/backend/CLAUDE.md). Pages never import mock data directly.
+// The dashboard's only data source. Pages never fetch or import mock data themselves.
+// Everything comes from the backend's GET /dashboard in one response (see app/backend/CLAUDE.md),
+// or from the hand-written mock data when PAKPULSE_DATA=mock.
 
-const delay = () => new Promise((resolve) => setTimeout(resolve, MOCK_LATENCY_MS));
+interface DashboardData {
+  topic: Topic;
+  overview: Overview;
+  narratives: Narrative[];
+  unclusteredCount: number;
+  posts: Post[];
+  briefs: Brief[];
+}
+
+// React's cache(): every function below calls loadData(), but within one page render it runs only once.
+const loadData = cache(async (): Promise<DashboardData> => {
+  if (USE_MOCK_DATA) {
+    await new Promise((resolve) => setTimeout(resolve, MOCK_LATENCY_MS));
+    return mock.data;
+  }
+  const url = `${API_URL}/dashboard${TOPIC_ID ? `?topicId=${encodeURIComponent(TOPIC_ID)}` : ""}`;
+  // no-store: fetch fresh data on every request, since a collection or labelling run can change it at any time.
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) throw new Error(`The backend answered ${res.status} for ${url}. Is it running, and does a topic exist?`);
+  return res.json();
+});
 
 export async function getTopic(): Promise<Topic> {
-  await delay();
-  return topic;
+  return (await loadData()).topic;
 }
 
 export async function getOverview(): Promise<Overview> {
-  await delay();
-  return overview;
+  return (await loadData()).overview;
 }
 
 function withTrend(n: Narrative): NarrativeWithTrend {
@@ -48,22 +64,19 @@ function withTrend(n: Narrative): NarrativeWithTrend {
 }
 
 export async function getNarratives(sort: "size" | "growth" = "size"): Promise<NarrativeWithTrend[]> {
-  await delay();
-  const list = narratives.map(withTrend);
+  const list = (await loadData()).narratives.map(withTrend);
   return list.sort((a, b) =>
     sort === "growth" ? (b.change ?? 0) - (a.change ?? 0) : b.posts - a.posts,
   );
 }
 
-/** Posts that did not fit any narrative, across all snapshots. */
+/** Posts that did not fit any narrative. */
 export async function getUnclusteredCount(): Promise<number> {
-  await delay();
-  return unclusteredBySnapshot.reduce((a, b) => a + b, 0);
+  return (await loadData()).unclusteredCount;
 }
 
 export async function getNarrative(id: string): Promise<NarrativeWithTrend | null> {
-  await delay();
-  const n = narratives.find((x) => x.id === id);
+  const n = (await loadData()).narratives.find((x) => x.id === id);
   return n ? withTrend(n) : null;
 }
 
@@ -83,8 +96,7 @@ function matches(post: Post, f: PostFilters): boolean {
 export async function getPosts(
   filters: PostFilters,
 ): Promise<{ items: Post[]; total: number; page: number; pages: number }> {
-  await delay();
-  const sorted = posts.filter((p) => matches(p, filters)).sort((a, b) => {
+  const sorted = (await loadData()).posts.filter((p) => matches(p, filters)).sort((a, b) => {
     if (filters.sort === "engagement") return engagementOf(b) - engagementOf(a);
     if (filters.sort === "confidence") return lowestConfidence(a) - lowestConfidence(b);
     return b.postedAt.localeCompare(a.postedAt);
@@ -96,47 +108,42 @@ export async function getPosts(
 }
 
 export async function getPost(id: string): Promise<Post | null> {
-  await delay();
-  return posts.find((p) => p.id === id) ?? null;
+  return (await loadData()).posts.find((p) => p.id === id) ?? null;
 }
 
 /** Posts in the order of `ids`. Unknown IDs are skipped. */
 export async function getPostsByIds(ids: string[]): Promise<Post[]> {
-  await delay();
+  const { posts } = await loadData();
   return ids.map((id) => posts.find((p) => p.id === id)).filter((p): p is Post => Boolean(p));
 }
 
 export async function getNarrativePosts(narrativeId: string, limit: number): Promise<Post[]> {
-  await delay();
-  return posts
+  return (await loadData()).posts
     .filter((p) => p.narrativeId === narrativeId)
     .sort((a, b) => engagementOf(b) - engagementOf(a))
     .slice(0, limit);
 }
 
 export async function listBriefs(): Promise<Pick<Brief, "id" | "date" | "snapshotId">[]> {
-  await delay();
-  return briefs.map(({ id, date, snapshotId }) => ({ id, date, snapshotId }));
+  return (await loadData()).briefs.map(({ id, date, snapshotId }) => ({ id, date, snapshotId }));
 }
 
 export async function getBrief(id?: string): Promise<Brief | null> {
-  await delay();
+  const { briefs } = await loadData();
   if (!id) return briefs[0] ?? null;
   return briefs.find((b) => b.id === id) ?? null;
 }
 
 /** Briefs that cite a given post. */
 export async function getBriefsCiting(postId: string): Promise<Pick<Brief, "id" | "date">[]> {
-  await delay();
-  return briefs
+  return (await loadData()).briefs
     .filter((b) => b.sections.some((s) => s.items.some((i) => i.cites.includes(postId))))
     .map(({ id, date }) => ({ id, date }));
 }
 
-/** Mock posts with at least one label below the review threshold, least certain first. */
+/** Posts with at least one label below the review threshold, least certain first. */
 export async function getReviewQueue(): Promise<Post[]> {
-  await delay();
-  return posts.filter(isLowConfidence).sort((a, b) => lowestConfidence(a) - lowestConfidence(b));
+  return (await loadData()).posts.filter(isLowConfidence).sort((a, b) => lowestConfidence(a) - lowestConfidence(b));
 }
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -160,7 +167,7 @@ export function parsePostFilters(sp: SearchParams): PostFilters {
     platform: pick(sp.platform, PLATFORMS),
     sarcasm: pick(sp.sarcasm, ["likely", "unlikely"] as const),
     confidence: pick(sp.confidence, ["low"] as const),
-    narrative: narratives.some((n) => n.id === narrative) ? narrative : undefined,
+    narrative: narrative?.trim() || undefined, // an unknown id simply matches no posts
     sort: pick(sp.sort, ["newest", "engagement", "confidence"] as const),
     page: Number.isFinite(page) && page > 0 ? page : undefined,
   };
