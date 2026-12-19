@@ -10,15 +10,24 @@
 
 **Phase:** Prototype / proof of concept (last updated 2026-12-09)
 
-Research is complete and the architecture is proposed. **A first version of the dashboard exists, running on mock data** ([Frontend design](../app/frontend/DESIGN.md#mock-data)). **The database is set up on Supabase** (16 tables; see [Database](DATABASE.md)). **The backend has its Core, Infrastructure and Api layers and connects to Supabase** ([Backend guide](../app/backend/CLAUDE.md#project-layout)). **Collection and cleaning run on 500 mock tweets** (the Apify X actors were down when tested). **LLM labelling runs on Groq** ([D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)). **Narratives are built in the backend** with a local open-source embedding model. **The daily brief is written by the backend.** The dashboard is not yet connected to the backend.
+Research is complete and the architecture is proposed. **The dashboard shows the backend's data** ([Frontend design](../app/frontend/DESIGN.md#data)). **The database is set up on Supabase** (16 tables; see [Database](DATABASE.md)). **The backend has its Core, Infrastructure and Api layers and connects to Supabase** ([Backend guide](../app/backend/CLAUDE.md#project-layout)). **Collection and cleaning run on 500 mock tweets** (the Apify X actors were down when tested). **LLM labelling runs on Groq** ([D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)). **Narratives are built in the backend** with a local open-source embedding model. **The daily brief is written by the backend.**
 
-**Next up:** connecting the dashboard to the API, replacing its mock data. The real X collector follows once an Apify actor works.
+**Next up:** saving the topic form and review decisions through the API, and the demo topic and keywords (open question 2). The real X collector follows once an Apify actor works.
 
 PakPulse is also the team's **Design and Analysis of Algorithms course project** (presentations in the last weeks of the semester). The plan is in [DAA course project](#daa-course-project).
 
 ## Update log
 
 Newest first. One entry per round of work: what changed and where to read about it.
+
+### 2026-12-19: Dashboard connected to the backend (Hasaan)
+
+- **What:** the backend's `GET /dashboard` (`DashboardReader`, `PakPulse.Infrastructure/Dashboard/`) returns everything the dashboard shows in one response, already in the dashboard's shapes. The dashboard's `src/lib/api.ts` loads it once per page and keeps its own filtering, sorting and paging. `PAKPULSE_DATA=mock` still shows the old hand-written mock ([Frontend design → Running locally](../app/frontend/DESIGN.md#running-locally)).
+- **Codes aligned (open question 12):** the dashboard now uses the database's language codes (`roman_ur`, plus `mixed` and `other`).
+- **Choices:** off-topic posts are left out of the dashboard and of narratives (the "navy blue suit" group is gone; 7 narratives now). "Mixed" mood shows as neutral. Test rounds are hidden. Mock posts get no source link.
+- **Checked:** every screen loads with the mock topic's data (411 on-topic posts); `GET /dashboard` takes under a second. Not checked by eye yet (no browser access in this session).
+- **Found:** after the changes every page failed on the Urdu Google font; deleting the `.next` build cache fixed it. Next.js 16.4.2 also printed a security upgrade notice when starting (not acted on).
+- **Not built yet:** saving the topic form and review decisions to the backend.
 
 ### 2026-12-19: Daily brief (Hasaan)
 
@@ -162,7 +171,7 @@ Newest first. One entry per round of work: what changed and where to read about 
 - [x] 7. LLM labelling (mood, stance, sarcasm + confidence) (2026-12-19, on mock data; [D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)).
 - [x] 8. Embeddings + narrative grouping (2026-12-19, on mock data; [D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)).
 - [x] 9. Daily brief generation (2026-12-19, on mock data).
-- [ ] 10. Dashboard screens ([Frontend design](../app/frontend/DESIGN.md)). *In progress: all screens built on mock data (2026-10-19) and redesigned (2026-10-22, [D-022](DECISIONS.md#d-022-dashboard-look-the-forest-frame)); still to connect to the backend API.*
+- [ ] 10. Dashboard screens ([Frontend design](../app/frontend/DESIGN.md)). *In progress: all screens built on mock data (2026-10-19) and redesigned (2026-10-22, [D-022](DECISIONS.md#d-022-dashboard-look-the-forest-frame)); connected to the backend API on 2026-12-19; the topic form and review buttons don't save yet.*
 - [ ] 11. Run 2–3 collection rounds (~6,000 posts) and save them.
 - [ ] 12. Demo rehearsal using saved data only.
 
@@ -217,7 +226,7 @@ Budget tips:
 | 9 | **Review-queue confidence threshold** ([Flow → Human review loop](FLOW.md#human-review-loop)). | Open. Placeholder 0.6 in `appsettings.json` sends only 2 of 455 mock posts to review; a higher value, or a random sample, may be needed to build the test set |
 | 10 | **API endpoints.** | Open (to define at build time). Database schema and common post format resolved 2026-10-20: [Database](DATABASE.md) |
 | 11 | **Brief format:** keep it as plain text, or store it as structured sections with links per claim, as the dashboard shows it? | Resolved 2026-12-19: sections of numbered claims with post citations, stored as Markdown (`[cites: …]` after each claim) and returned as JSON by `GET /topics/{id}/brief` |
-| 12 | **Roman Urdu code:** the dashboard uses `ru`, the database uses `roman_ur` (`ru` is the standard code for Russian). Suggested: change the dashboard to `roman_ur`. | Open |
+| 12 | **Roman Urdu code:** the dashboard uses `ru`, the database uses `roman_ur` (`ru` is the standard code for Russian). Suggested: change the dashboard to `roman_ur`. | Resolved 2026-12-19: the dashboard uses `roman_ur` (and `mixed`, `other`) |
 | 13 | **DAA algorithm code:** where does it live (a .NET class library in the backend, or the proposed Python NLP service, which depends on open question 1), and where do the benchmarks run? | Partly resolved 2026-12-19: code in `PakPulse.Core/Algorithms/`. Benchmarks: open |
 | 14 | **DAA submission:** what can be shown and submitted to the course? Docs stay client-generic; check that the presentation and any submitted code do too, and that raw scraped data is never shared. | Open |
 | 15 | **LLM request size limit** for bin packing: depends on the provider and model chosen in open question 3. | Resolved 2026-12-19: about 1,500 tokens of post text and at most 20 posts per request, to stay under the free plan's 8,000 tokens a minute |

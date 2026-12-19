@@ -161,7 +161,17 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:3000. `npm run build` checks types and builds for production.
+Start the backend first (`dotnet run --project src/PakPulse.Api` from `app/backend`, on http://localhost:5186), then open http://localhost:3000. `npm run build` checks types and builds for production.
+
+Settings (environment variables, server side only; put them in `.env.local`, which is never committed):
+
+| Variable | Default | What it does |
+|---|---|---|
+| `PAKPULSE_API_URL` | `http://localhost:5186` | Where the backend runs |
+| `PAKPULSE_TOPIC_ID` | unset: the newest active topic | Which topic to show |
+| `PAKPULSE_DATA` | unset: backend data | `mock` shows the hand-written mock data instead, for demos without the backend |
+
+If every page fails with a Google font error (`next/font/google queries have exactly one entry`), delete the `.next` folder (build cache) and start again.
 
 ## Code layout
 
@@ -169,17 +179,23 @@ Then open http://localhost:3000. `npm run build` checks types and builds for pro
 |---|---|
 | `src/app/` | One folder per screen: overview (`page.tsx`), `narratives/`, `posts/`, `brief/`, `review/`, `topic/` |
 | `src/components/` | Shared pieces: sidebar and nav icons, logo mark, page header, info tip, post card, label chips, confidence meter, platform icons, proportion bar, pulse chart, sparkline, round columns, skeletons |
-| `src/lib/api.ts` | **The only data source.** Every function returns mock data today; swap each body for a backend call when the API exists |
-| `src/lib/mock/` | Hand-written mock topic, posts, narratives, aggregates and briefs. Not real data |
-| `src/lib/config.ts` | Review threshold (placeholder 0.60) and other settings |
+| `src/lib/api.ts` | **The only data source.** Loads everything from the backend's `GET /dashboard` once per page render (React `cache`), then filters, sorts and pages it |
+| `src/lib/mock/` | Hand-written mock topic, posts, narratives, aggregates and briefs, used only with `PAKPULSE_DATA=mock`. Not real data |
+| `src/lib/config.ts` | Backend address, topic and mock switch (from the environment), review threshold (placeholder 0.60) and other settings |
 
 ## Mock data
 
-The dashboard currently runs on **made-up data** for prototyping, approved by Hasaan on 2026-10-19. There is no on-screen mock label (removed at Hasaan's request on 2026-10-20), so say so when showing it. Mock collection rounds are labelled "Round 1" to "Round 3" (the code still calls them snapshots internally). The mock topic is a fuel price rise; the real demo topic is still open ([Progress → Open questions](../../docs/PROGRESS.md#open-questions)). Mock posts have no authors and no source links. Replace the mock layer before any demo with real data.
+Since 2026-12-19 the dashboard shows the backend's data by default. The backend's current topic is itself mock data: 500 fictional tweets about a fictional naval exercise ("MOCK DATA" is in the topic's name). The hand-written mock below is still available with `PAKPULSE_DATA=mock`.
+
+The hand-written mock is **made-up data** for prototyping, approved by Hasaan on 2026-10-19. There is no on-screen mock label (removed at Hasaan's request on 2026-10-20), so say so when showing it. Mock collection rounds are labelled "Round 1" to "Round 3" (the code still calls them snapshots internally). The mock topic is a fuel price rise; the real demo topic is still open ([Progress → Open questions](../../docs/PROGRESS.md#open-questions)). Mock posts have no authors and no source links. Replace the mock layer before any demo with real data.
 
 ## Data
 
-The dashboard gets data **only from the backend API**, never directly from the database, the NLP service or external services. Endpoints are **TBD**; see the [Backend guide](../backend/CLAUDE.md#api-endpoints).
+The dashboard gets data **only from the backend API**, never directly from the database or external services: one call, `GET /dashboard` ([Backend guide](../backend/CLAUDE.md#api-endpoints)), already in the shapes of `src/lib/types.ts`.
+
+- Language codes are the database's: `en`, `ur`, `roman_ur`, `mixed`, `other` (keywords use the first three).
+- Off-topic posts are left out. "Mixed" mood is shown as neutral. Only full collection rounds are shown, not test rounds.
+- The topic form and the review queue's buttons still work only in the page; saving them to the backend is not built yet.
 
 # Never use these
 
