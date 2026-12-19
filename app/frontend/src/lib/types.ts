@@ -66,6 +66,18 @@ export interface Topic {
   keywords: Record<KeywordLanguage, string[]>;
   accounts: KeyAccount[];
   snapshots: Snapshot[];
+  /** "Collect now" status: whether a run is going, and the latest steps (newest first). Absent in mock data. */
+  pipeline?: { running: boolean; runs: PipelineRun[] };
+}
+
+export interface PipelineRun {
+  stage: "collect" | "normalise" | "clean" | "language_tag" | "label" | "embed" | "narratives" | "brief";
+  status: "running" | "succeeded" | "failed" | "stopped_budget";
+  startedAt: string;
+  finishedAt: string | null;
+  itemsIn: number | null;
+  itemsOut: number | null;
+  error: string | null;
 }
 
 export interface KeyTerm {
