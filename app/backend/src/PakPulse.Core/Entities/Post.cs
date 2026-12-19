@@ -24,6 +24,9 @@ public class Post
 
     public Language? Language { get; set; }
 
+    /// <summary>How many times the text mentions the topic's keywords. Null until cleaned.</summary>
+    public int? KeywordHits { get; set; }
+
     // Author: kept only to show evidence and weight reach
     public string? AuthorPlatformId { get; set; }
     public string? AuthorHandle { get; set; }
