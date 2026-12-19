@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using PakPulse.Core.Entities;
 using PakPulse.Core.Enums;
 using PakPulse.Infrastructure;
+using PakPulse.Infrastructure.Cleaning;
 using PakPulse.Infrastructure.Collection;
 using PakPulse.Infrastructure.Data;
 
@@ -54,6 +55,21 @@ app.MapPost("/topics/{topicId:long}/collect", async (long topicId, CollectionRun
     try
     {
         return Results.Ok(await runner.RunAsync(topicId, maxPosts, test));
+    }
+    catch (KeyNotFoundException e)
+    {
+        return Results.NotFound(e.Message);
+    }
+});
+
+// ----- Cleaning -----
+
+// Cleans the topic's new posts and tags their language. Posts already cleaned are left alone.
+app.MapPost("/topics/{topicId:long}/clean", async (long topicId, PostCleaner cleaner) =>
+{
+    try
+    {
+        return Results.Ok(await cleaner.RunAsync(topicId));
     }
     catch (KeyNotFoundException e)
     {
