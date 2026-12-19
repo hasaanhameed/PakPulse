@@ -82,19 +82,36 @@ public class ApifyXCollector(HttpClient http, IOptions<ApifyOptions> options, IL
         return new CollectionResult { Posts = posts, CostUsd = cost };
     }
 
-    /// <summary>Fetches tweets by their links (lance_api). Used to fill in tweets a search returned without text.</summary>
+    /// <summary>
+    /// Fetches tweets by their links (lance_api). Used to fill in tweets a search returned without text.
+    /// The free plan limits lookups per minute (FREE_USER_MINUTE_LIMIT, seen 2026-12-19), so links go in batches of 20
+    /// and the ones that come back empty are tried again after a minute, up to three rounds. Refused lookups cost nothing.
+    /// </summary>
     public async Task<(List<CollectedPost> Posts, decimal CostUsd)> LookupAsync(IReadOnlyList<string> urls, CancellationToken cancellationToken = default)
     {
-        var posts = new List<CollectedPost>();
+        var found = new Dictionary<string, CollectedPost>();   // by link
+        var remaining = urls.Distinct().ToList();
         decimal cost = 0;
-        foreach (var chunk in urls.Distinct().Chunk(200))
+        for (int round = 1; round <= 3 && remaining.Count > 0; round++)
         {
-            var (found, chunkCost, _) = await RunAsync(new { tweetUrls = chunk }, lance: true, $"{chunk.Length} lookups", cancellationToken);
-            posts.AddRange(found);
-            cost += chunkCost;
+            if (round > 1)
+            {
+                logger.LogInformation("Waiting a minute before retrying {Count} lookups (free-plan limit)", remaining.Count);
+                await Task.Delay(TimeSpan.FromSeconds(65), cancellationToken);
+            }
+            foreach (var chunk in remaining.Chunk(20))
+            {
+                var (posts, chunkCost, _) = await RunAsync(new { tweetUrls = chunk }, lance: true, $"{chunk.Length} lookups", cancellationToken);
+                cost += chunkCost;
+                foreach (var p in posts.Where(p => p.Text.Length > 0 && p.Url != null)) found[p.Url!] = p;
+            }
+            remaining = remaining.Where(u => !found.ContainsKey(u) && !found.Values.Any(p => SameTweet(p.Url!, u))).ToList();
         }
-        return (posts, cost);
+        return (found.Values.ToList(), cost);
     }
+
+    /// <summary>Links can differ in the handle part (x.com/a/status/1 vs x.com/b/status/1): compare the tweet id.</summary>
+    private static bool SameTweet(string a, string b) => a.Split('/').Last() == b.Split('/').Last();
 
     /// <summary>Starts one actor run, waits for it, and returns its parsed posts and cost.</summary>
     private async Task<(List<CollectedPost> Posts, decimal Cost, string RunId)> RunAsync(object input, bool lance, string what, CancellationToken cancellationToken)
