@@ -1,9 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PakPulse.Core.Collection;
+using PakPulse.Core.Labelling;
 using PakPulse.Infrastructure.Cleaning;
 using PakPulse.Infrastructure.Collection;
 using PakPulse.Infrastructure.Data;
+using PakPulse.Infrastructure.Labelling;
+using PakPulse.Infrastructure.Llm;
 
 namespace PakPulse.Infrastructure;
 
@@ -23,6 +26,14 @@ public static class DependencyInjection
         services.AddScoped<PostIngestion>();
         services.AddScoped<CollectionRunner>();
         services.AddScoped<PostCleaner>();
+        services.AddScoped<PostLabeller>();
+
+        // The LLM provider (D-012). AddHttpClient gives GroqClient a managed HttpClient (IHttpClientFactory).
+        services.AddHttpClient<ILlmClient, GroqClient>(http =>
+        {
+            http.BaseAddress = new Uri("https://api.groq.com/openai/v1/");
+            http.Timeout = TimeSpan.FromMinutes(3);
+        });
 
         // The X source. Mock data until an Apify actor works; then swap this one line (D-015).
         services.AddScoped<ISourceCollector, MockXCollector>();
