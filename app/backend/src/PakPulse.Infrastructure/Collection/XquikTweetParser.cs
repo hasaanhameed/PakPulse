@@ -7,7 +7,7 @@ namespace PakPulse.Infrastructure.Collection;
 /// <summary>
 /// Turns one row of the xquik/x-tweet-scraper Apify actor's output (its default "legacy" shape)
 /// into the common post format. The mock data uses the same shape, so this code runs on both.
-/// The field names come from the actor's README; check them against the first real run.
+/// The field names were checked against a real run on 2026-12-19 (20 tweets, all parsed).
 /// </summary>
 public static class XquikTweetParser
 {
@@ -88,6 +88,7 @@ public static class XquikTweetParser
 
     private static List<string> MediaUrls(JsonElement row) =>
         row.TryGetProperty("media", out var media) && media.ValueKind == JsonValueKind.Array
-            ? media.EnumerateArray().Select(m => Str(m, "media_url_https") ?? Str(m, "url")).OfType<string>().ToList()
+            // Real rows (checked 2026-12-19) have the image in "mediaUrl"; "url" is only a t.co short link.
+            ? media.EnumerateArray().Select(m => Str(m, "mediaUrl") ?? Str(m, "media_url_https") ?? Str(m, "url")).OfType<string>().ToList()
             : [];
 }
