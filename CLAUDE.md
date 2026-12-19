@@ -45,6 +45,7 @@ PakPulse is a social media listening and analysis system built by **InfinityX Di
 9. **Keep cross-links valid** when editing docs. Use relative paths from each file's own location.
 10. Never invent facts, figures, endpoints, schemas, versions or dates. Write **"TBD — to confirm with the team"** and add the item to [Progress → Open questions](docs/PROGRESS.md#open-questions).
 11. **Keep the client generic.** Do not name the end client or the PR company in any doc.
+12. **Use existing libraries; keep it simple.** If a well-known library or built-in feature already does the job, use it instead of writing our own. Choose the simplest solution that works. **Exception:** the DAA course algorithms are written by us, because writing them is the course work ([D-023](docs/DECISIONS.md#d-023-use-course-algorithms-only-where-they-fit-naturally)). Check that a new package is free and adds no paid service (rule 4).
 
 ## Teaching as you build
 
