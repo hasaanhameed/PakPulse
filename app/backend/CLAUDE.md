@@ -68,8 +68,8 @@ These follow the milestones in [Progress](../../docs/PROGRESS.md#prototype-miles
 app/backend/
 ├── PakPulse.slnx              ← solution: groups the projects
 └── src/
-    ├── PakPulse.Core/            ← entities (one per table), enums (one per allowed-values list), Algorithms/ (DAA course algorithms) Collection/ (ISourceCollector and the common post format) and Cleaning/ (text normaliser, language detector) and Labelling/ (ILlmClient, the labelling prompt), Embeddings/ (IEmbedder, vector helpers) and Narratives/ (naming prompt); no packages
-    ├── PakPulse.Infrastructure/  ← database access: DbContext, one configuration per table, enum converter; Collection/ (the X collector and its parser, mock data, PostIngestion, CollectionRunner); Cleaning/PostCleaner; Llm/GroqClient; Labelling/PostLabeller; Embeddings/ (E5Embedder, PostEmbedder); Narratives/NarrativeBuilder
+    ├── PakPulse.Core/            ← entities (one per table), enums (one per allowed-values list), Algorithms/ (DAA course algorithms) Collection/ (ISourceCollector and the common post format) and Cleaning/ (text normaliser, language detector) and Labelling/ (ILlmClient, the labelling prompt), Embeddings/ (IEmbedder, vector helpers), Narratives/ (naming prompt) and Briefs/ (brief prompt and Markdown format); no packages
+    ├── PakPulse.Infrastructure/  ← database access: DbContext, one configuration per table, enum converter; Collection/ (the X collector and its parser, mock data, PostIngestion, CollectionRunner); Cleaning/PostCleaner; Llm/GroqClient; Labelling/PostLabeller; Embeddings/ (E5Embedder, PostEmbedder); Narratives/NarrativeBuilder; Briefs/BriefWriter
     └── PakPulse.Api/             ← the app you run: Program.cs (startup + endpoints); reads the connection string from user secrets
 ```
 
@@ -90,6 +90,8 @@ First endpoints (2026-12-19), for loading data. Provisional: the dashboard's end
 | `POST /topics/{id}/embed` | Stores an embedding for each clean post that has none (local model, no cost); safe to run again |
 | `POST /topics/{id}/narratives` | Groups embedded posts into narratives and names them, replacing the topic's previous narratives ([D-026](../../docs/DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)) |
 | `GET /topics/{id}/narratives` | The topic's narratives, biggest first, with shares, growth and example posts |
+| `POST /topics/{id}/brief` | Writes today's brief with the stronger model; replaces today's earlier one |
+| `GET /topics/{id}/brief` | The latest brief as sections of claims, each with the ids of the posts it cites, plus those posts |
 
 **X source:** `DependencyInjection.cs` registers `MockXCollector`, which reads `Collection/MockData/x-mock-tweets.json` (500 fictional tweets in the xquik Apify actor's output shape). When the actor works, add `ApifyXCollector` using the same `XquikTweetParser` and change that one registration.
 

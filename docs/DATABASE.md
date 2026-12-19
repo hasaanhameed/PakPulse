@@ -101,7 +101,7 @@ Reposts are not stored as posts; they count towards the original's `reposts` ([D
 |---|---|
 | `narratives` | Groups of posts telling the same story, with their share in the latest and previous rounds and a growth score |
 | `narrative_posts` | Which posts belong to which narrative |
-| `briefs` | The AI-written daily brief |
+| `briefs` | The AI-written daily brief, one per topic per day. `content_markdown` holds `## Section` headings and numbered claims, each ending in the ids of the posts it cites, e.g. `1. Most posts back the drills. [cites: 101, 205]` |
 | `brief_citations` | The real posts each brief links to as evidence |
 
 ### F. Operations and budget

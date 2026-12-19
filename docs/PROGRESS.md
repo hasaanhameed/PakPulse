@@ -10,15 +10,23 @@
 
 **Phase:** Prototype / proof of concept (last updated 2026-12-09)
 
-Research is complete and the architecture is proposed. **A first version of the dashboard exists, running on mock data** ([Frontend design](../app/frontend/DESIGN.md#mock-data)). **The database is set up on Supabase** (16 tables; see [Database](DATABASE.md)). **The backend has its Core, Infrastructure and Api layers and connects to Supabase** ([Backend guide](../app/backend/CLAUDE.md#project-layout)). **Collection and cleaning run on 500 mock tweets** (the Apify X actors were down when tested). **LLM labelling runs on Groq** ([D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)). **Narratives are built in the backend** with a local open-source embedding model. There is no brief yet, and the dashboard is not yet connected to the backend.
+Research is complete and the architecture is proposed. **A first version of the dashboard exists, running on mock data** ([Frontend design](../app/frontend/DESIGN.md#mock-data)). **The database is set up on Supabase** (16 tables; see [Database](DATABASE.md)). **The backend has its Core, Infrastructure and Api layers and connects to Supabase** ([Backend guide](../app/backend/CLAUDE.md#project-layout)). **Collection and cleaning run on 500 mock tweets** (the Apify X actors were down when tested). **LLM labelling runs on Groq** ([D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)). **Narratives are built in the backend** with a local open-source embedding model. **The daily brief is written by the backend.** The dashboard is not yet connected to the backend.
 
-**Next up:** the daily brief, then connecting the dashboard to the API. The real X collector follows once an Apify actor works.
+**Next up:** connecting the dashboard to the API, replacing its mock data. The real X collector follows once an Apify actor works.
 
 PakPulse is also the team's **Design and Analysis of Algorithms course project** (presentations in the last weeks of the semester). The plan is in [DAA course project](#daa-course-project).
 
 ## Update log
 
 Newest first. One entry per round of work: what changed and where to read about it.
+
+### 2026-12-19: Daily brief (Hasaan)
+
+- **What:** `BriefWriter` (`PakPulse.Infrastructure/Briefs/`) writes the daily brief with `gpt-oss-120b` on Groq; `BriefPrompt` and `BriefFormat` are in `PakPulse.Core/Briefs/`. Endpoints: `POST /topics/{id}/brief` (one brief per topic per day; running it again replaces that day's) and `GET /topics/{id}/brief`.
+- **How it stays honest:** the code works out every figure (stance, mood, sarcasm and language shares); the model only writes the sentences. It gets each narrative's most-engaged posts and the most-engaged posts overall (top-K heap), without authors, and every claim must cite at least one of those posts, or it is dropped. A "Data notes" section is written by the code.
+- **Format (open question 11):** sections of numbered claims, as the dashboard shows them, stored as Markdown in `briefs.content_markdown` with each claim's post ids at the end (`[cites: 101, 205]`); `brief_citations` lists every cited post. The GET endpoint returns sections, claims and the cited posts.
+- **Result on the mock topic:** 13 claims in Summary, Narratives to watch and Mood and tone, citing 18 posts in English, Urdu and Roman Urdu; no claim dropped. Every percentage in the brief matched the database. One claim called the 53% supportive share "celebrating pride", which is a little broader than the figure. Cost $0 (free plan).
+- **Next:** connect the dashboard to the API, replacing its mock data.
 
 ### 2026-12-19: Embeddings and narratives (Hasaan)
 
@@ -153,7 +161,7 @@ Newest first. One entry per round of work: what changed and where to read about 
 - [x] 6. Cleaning + language tagging (2026-12-19, on mock data; [D-024](DECISIONS.md#d-024-cleaning-rules-and-language-tagging-in-the-backend)).
 - [x] 7. LLM labelling (mood, stance, sarcasm + confidence) (2026-12-19, on mock data; [D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)).
 - [x] 8. Embeddings + narrative grouping (2026-12-19, on mock data; [D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)).
-- [ ] 9. Daily brief generation.
+- [x] 9. Daily brief generation (2026-12-19, on mock data).
 - [ ] 10. Dashboard screens ([Frontend design](../app/frontend/DESIGN.md)). *In progress: all screens built on mock data (2026-10-19) and redesigned (2026-10-22, [D-022](DECISIONS.md#d-022-dashboard-look-the-forest-frame)); still to connect to the backend API.*
 - [ ] 11. Run 2–3 collection rounds (~6,000 posts) and save them.
 - [ ] 12. Demo rehearsal using saved data only.
@@ -208,7 +216,7 @@ Budget tips:
 | 8 | **`.gitignore`.** | Resolved 2026-10-20: root `.gitignore` added (app/frontend keeps its own) |
 | 9 | **Review-queue confidence threshold** ([Flow → Human review loop](FLOW.md#human-review-loop)). | Open. Placeholder 0.6 in `appsettings.json` sends only 2 of 455 mock posts to review; a higher value, or a random sample, may be needed to build the test set |
 | 10 | **API endpoints.** | Open (to define at build time). Database schema and common post format resolved 2026-10-20: [Database](DATABASE.md) |
-| 11 | **Brief format:** keep it as plain text, or store it as structured sections with links per claim, as the dashboard shows it? | Open (only matters once briefs are generated) |
+| 11 | **Brief format:** keep it as plain text, or store it as structured sections with links per claim, as the dashboard shows it? | Resolved 2026-12-19: sections of numbered claims with post citations, stored as Markdown (`[cites: …]` after each claim) and returned as JSON by `GET /topics/{id}/brief` |
 | 12 | **Roman Urdu code:** the dashboard uses `ru`, the database uses `roman_ur` (`ru` is the standard code for Russian). Suggested: change the dashboard to `roman_ur`. | Open |
 | 13 | **DAA algorithm code:** where does it live (a .NET class library in the backend, or the proposed Python NLP service, which depends on open question 1), and where do the benchmarks run? | Partly resolved 2026-12-19: code in `PakPulse.Core/Algorithms/`. Benchmarks: open |
 | 14 | **DAA submission:** what can be shown and submitted to the course? Docs stay client-generic; check that the presentation and any submitted code do too, and that raw scraped data is never shared. | Open |
