@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PakPulse.Core.Collection;
+using PakPulse.Infrastructure.Cleaning;
 using PakPulse.Infrastructure.Collection;
 using PakPulse.Infrastructure.Data;
 
@@ -21,6 +22,7 @@ public static class DependencyInjection
         // Scoped, like the DbContext they use: one instance per request.
         services.AddScoped<PostIngestion>();
         services.AddScoped<CollectionRunner>();
+        services.AddScoped<PostCleaner>();
 
         // The X source. Mock data until an Apify actor works; then swap this one line (D-015).
         services.AddScoped<ISourceCollector, MockXCollector>();
