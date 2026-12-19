@@ -1,7 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PakPulse.Core.Collection;
+using PakPulse.Core.Embeddings;
 using PakPulse.Core.Labelling;
+using PakPulse.Infrastructure.Embeddings;
+using PakPulse.Infrastructure.Narratives;
 using PakPulse.Infrastructure.Cleaning;
 using PakPulse.Infrastructure.Collection;
 using PakPulse.Infrastructure.Data;
@@ -27,6 +30,11 @@ public static class DependencyInjection
         services.AddScoped<CollectionRunner>();
         services.AddScoped<PostCleaner>();
         services.AddScoped<PostLabeller>();
+        services.AddScoped<PostEmbedder>();
+        services.AddScoped<NarrativeBuilder>();
+
+        // Singleton: one copy of the 470 MB embedding model for the whole app, loaded on first use.
+        services.AddSingleton<IEmbedder, E5Embedder>();
 
         // The LLM provider (D-012). AddHttpClient gives GroqClient a managed HttpClient (IHttpClientFactory).
         services.AddHttpClient<ILlmClient, GroqClient>(http =>
