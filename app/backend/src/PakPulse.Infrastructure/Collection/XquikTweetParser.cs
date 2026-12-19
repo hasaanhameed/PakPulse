@@ -17,7 +17,7 @@ public static class XquikTweetParser
     /// </summary>
     public static CollectedPost? Parse(JsonElement row)
     {
-        if (Bool(row, "isRetweet") || row.TryGetProperty("resultType", out _) || Str(row, "id") is not { } id)
+        if (Bool(row, "isRetweet") || row.TryGetProperty("resultType", out _) || Str(row, "id") is not { Length: > 0 } id)
             return null;
 
         var author = row.TryGetProperty("author", out var a) && a.ValueKind == JsonValueKind.Object ? a : default;

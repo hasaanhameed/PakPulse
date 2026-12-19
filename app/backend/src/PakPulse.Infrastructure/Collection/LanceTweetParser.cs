@@ -17,7 +17,8 @@ public static class LanceTweetParser
     public static CollectedPost? Parse(JsonElement row)
     {
         if (Str(row, "status") is { } status && status != "success") return null;
-        if (Bool(row, "isRetweet") || Str(row, "tweetId") is not { } id) return null;
+        // A search that found nothing still writes one blank row (empty tweetId, seen 2026-12-19): not a post.
+        if (Bool(row, "isRetweet") || Str(row, "tweetId") is not { Length: > 0 } id) return null;
 
         var author = Obj(row, "author");
         var quoted = Obj(row, "quotedTweet");
