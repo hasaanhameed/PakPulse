@@ -75,6 +75,7 @@ One light theme with a Forest night frame (see above). The interface is built fr
 | Rule / Rule strong | `#D9CEB9` / `#C3B59C` | Borders and dividers |
 | Sage | `#566A5C` | Secondary text (4.6:1 on Linen) |
 | Moss tint | `#B9C9B3` | Earlier values beside a Moss bar |
+| Leaf | `#9ED9A8` | The logo only: the mark and "Pulse" on the Forest night sidebar (added 2026-12-19 to make the logo larger and brighter) |
 | On forest / soft / muted | `#EDE4D3` / `#C9D3C6` / `#A9B8A8` | Text on the frame: values, labels, small print |
 | On forest rule / hover / active | Linen at 16% / 8% / 13% | Borders, hovered and current nav items on the frame |
 
@@ -168,8 +169,7 @@ Settings (environment variables, server side only; put them in `.env.local`, whi
 | Variable | Default | What it does |
 |---|---|---|
 | `PAKPULSE_API_URL` | `http://localhost:5186` | Where the backend runs |
-| `PAKPULSE_TOPIC_ID` | unset: the newest active topic | Which topic to show |
-| `PAKPULSE_DATA` | unset: backend data | `mock` shows the hand-written mock data instead, for demos without the backend |
+| `PAKPULSE_TOPIC_ID` | unset: the newest active topic | Which topic to show until one is picked in the sidebar (the pick is kept in a cookie) |
 
 If every page fails with a Google font error (`next/font/google queries have exactly one entry`), delete the `.next` folder (build cache) and start again.
 
@@ -180,14 +180,11 @@ If every page fails with a Google font error (`next/font/google queries have exa
 | `src/app/` | One folder per screen: overview (`page.tsx`), `narratives/`, `posts/`, `brief/`, `review/`, `topic/`; `actions.ts` holds the Server Actions that save to the backend |
 | `src/components/` | Shared pieces: sidebar and nav icons, logo mark, page header, info tip, post card, label chips, confidence meter, platform icons, proportion bar, pulse chart, sparkline, round columns, skeletons |
 | `src/lib/api.ts` | **The only data source.** Loads everything from the backend's `GET /dashboard` once per page render (React `cache`), then filters, sorts and pages it |
-| `src/lib/mock/` | Hand-written mock topic, posts, narratives, aggregates and briefs, used only with `PAKPULSE_DATA=mock`. Not real data |
-| `src/lib/config.ts` | Backend address, topic and mock switch (from the environment), review threshold (placeholder 0.60) and other settings |
+| `src/lib/config.ts` | Backend address and default topic (from the environment), the topic cookie's name, review threshold (placeholder 0.60) and other settings |
 
-## Mock data
+## Topics
 
-Since 2026-12-19 the dashboard shows the backend's data by default. The backend's current topic is itself mock data: 500 fictional tweets about a fictional naval exercise ("MOCK DATA" is in the topic's name). The hand-written mock below is still available with `PAKPULSE_DATA=mock`.
-
-The hand-written mock is **made-up data** for prototyping, approved by Hasaan on 2026-10-19. There is no on-screen mock label (removed at Hasaan's request on 2026-10-20), so say so when showing it. Mock collection rounds are labelled "Round 1" to "Round 3" (the code still calls them snapshots internally). The mock topic is a fuel price rise; the real demo topic is still open ([Progress → Open questions](../../docs/PROGRESS.md#open-questions)). Mock posts have no authors and no source links. Replace the mock layer before any demo with real data.
+The sidebar's topic picker lists the active topics; the choice is kept in a cookie (`pakpulse-topic`), set by the `selectTopic` Server Action. A topic with no posts yet shows an empty overview that points to Topic setup. The hand-written mock data and its `PAKPULSE_DATA=mock` switch were removed on 2026-12-19.
 
 ## Data
 
@@ -195,7 +192,7 @@ The dashboard gets data **only from the backend API**, never directly from the d
 
 - Language codes are the database's: `en`, `ur`, `roman_ur`, `mixed`, `other` (keywords use the first three).
 - Off-topic posts are left out. "Mixed" mood is shown as neutral. Only full collection rounds are shown, not test rounds.
-- **Saving** goes through Server Actions in `src/app/actions.ts`, which call the backend and then reload the page's data: the topic form (`PUT /topics/{id}`), "Collect now" (`POST /topics/{id}/pipeline`, which runs the whole pipeline in the background; the collection panel shows its latest steps) and the review queue's confirm and correct (`POST /posts/{id}/review`). "Skip for now" stays in the page. With `PAKPULSE_DATA=mock` nothing is saved.
+- **Saving** goes through Server Actions in `src/app/actions.ts`, which call the backend and then reload the page's data: the topic form (`PUT /topics/{id}`), "Collect now" (`POST /topics/{id}/pipeline`, which runs the whole pipeline in the background; the collection panel shows its latest steps) and the review queue's confirm and correct (`POST /posts/{id}/review`). "Skip for now" stays in the page.
 
 # Never use these
 

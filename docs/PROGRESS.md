@@ -10,15 +10,23 @@
 
 **Phase:** Prototype / proof of concept (last updated 2026-12-09)
 
-Research is complete and the architecture is proposed. **The dashboard shows the backend's data** ([Frontend design](../app/frontend/DESIGN.md#data)). **The database is set up on Supabase** (16 tables; see [Database](DATABASE.md)). **The backend has its Core, Infrastructure and Api layers and connects to Supabase** ([Backend guide](../app/backend/CLAUDE.md#project-layout)). **Collection and cleaning run on 500 mock tweets** (the Apify X actors were down when tested). **LLM labelling runs on Groq** ([D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)). **Narratives are built in the backend** with a local open-source embedding model. **The daily brief is written by the backend.**
+Research is complete and the architecture is proposed. **The dashboard shows the backend's data** ([Frontend design](../app/frontend/DESIGN.md#data)). **The database is set up on Supabase** (16 tables; see [Database](DATABASE.md)). **The backend has its Core, Infrastructure and Api layers and connects to Supabase** ([Backend guide](../app/backend/CLAUDE.md#project-layout)). **Real X posts are collected through Apify** for five demo topics (the actor is often busy). **LLM labelling runs on Groq** ([D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)). **Narratives are built in the backend** with a local open-source embedding model. **The daily brief is written by the backend.**
 
-**Next up:** the demo topic and keywords (open question 2), then real tweets. The real X collector follows once an Apify actor works.
+**Next up:** finish the first round of real posts for the five topics (xquik is often busy), label them over the next days within Groq's free allowance, then more rounds. The real X collector follows once an Apify actor works.
 
 PakPulse is also the team's **Design and Analysis of Algorithms course project** (presentations in the last weeks of the semester). The plan is in [DAA course project](#daa-course-project).
 
 ## Update log
 
 Newest first. One entry per round of work: what changed and where to read about it.
+
+### 2026-12-19: Five real topics; mock data removed (Hasaan)
+
+- **Topics (open question 2):** Hasaan chose five from ten suggestions: Pakistan Navy & maritime security, Pakistan Army & ISPR, IMF programme & the economy, Petrol prices, Lahore smog. Each has 10 keywords (4 English, 3 Urdu, 3 Roman Urdu) and a description for stance. First round: 150 posts per topic, queued through the background pipeline.
+- **Why 150:** Groq's free plan labels about 1,400 posts a day (200,000 tokens, ~140 per post), and part of the day's allowance had gone on testing. Later rounds add more.
+- **Mock data removed:** the mock topic and its 500 posts, labels, narratives and briefs were deleted from Supabase (spend history kept); the mock collector and its file, and the dashboard's hand-written mock data and `PAKPULSE_DATA=mock`, were removed. The X collector is always Apify now.
+- **Dashboard:** a topic picker in the sidebar (kept in a cookie, also shown on phones); an empty overview for topics with no posts yet (it used to crash); the logo is larger (24px, bold) and brighter, with a new Leaf accent (`#9ed9a8`) for the mark and "Pulse".
+- **Collection:** xquik was busy again when the first topic started (repeated HTTP 503 from X). Failed runs cost about half a cent each and are recorded as spend.
 
 ### 2026-12-19: Real X collector (Hasaan)
 
@@ -237,7 +245,7 @@ Budget tips:
 | # | Question | Status |
 |---|---|---|
 | 1 | **Python NLP service ([D-010](DECISIONS.md#d-010-add-a-python-nlp-service))**: accept it or go .NET-only? If accepted, where does it live in the repo? | Resolved 2026-12-19: .NET only for the prototype ([D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)) |
-| 2 | **Demo topic** (a recent naval exercise or geopolitical event). | Open |
+| 2 | **Demo topic** (a recent naval exercise or geopolitical event). | Resolved 2026-12-19: five topics (Navy, Army & ISPR, IMF, Petrol prices, Lahore smog) |
 | 3 | **LLM provider and models** for labelling and briefs ([D-012](DECISIONS.md#d-012-two-tier-llm-via-api)). | Resolved 2026-12-19: Groq, `gpt-oss-20b` for labels, `gpt-oss-120b` for the brief ([D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)) |
 | 4 | **Versions.** | Resolved: .NET 10 ([Phase 1 plan](PHASE1_DATABASE_PLAN.md)); Next.js App Router and Node 20.9+ ([D-019](DECISIONS.md#d-019-frontend-stack-app-router-css-modules-recharts)) |
 | 5 | **Frontend styling.** | Resolved: CSS Modules, no component library ([D-019](DECISIONS.md#d-019-frontend-stack-app-router-css-modules-recharts)); logo chosen 2026-10-20; look and feel 2026-10-22 ([D-022](DECISIONS.md#d-022-dashboard-look-the-forest-frame)) |

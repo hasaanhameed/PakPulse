@@ -69,7 +69,7 @@ app/backend/
 ├── PakPulse.slnx              ← solution: groups the projects
 └── src/
     ├── PakPulse.Core/            ← entities (one per table), enums (one per allowed-values list), Algorithms/ (DAA course algorithms) Collection/ (ISourceCollector and the common post format) and Cleaning/ (text normaliser, language detector) and Labelling/ (ILlmClient, the labelling prompt), Embeddings/ (IEmbedder, vector helpers), Narratives/ (naming prompt) and Briefs/ (brief prompt and Markdown format); no packages
-    ├── PakPulse.Infrastructure/  ← database access: DbContext, one configuration per table, enum converter; Collection/ (the X collector and its parser, mock data, PostIngestion, CollectionRunner); Cleaning/PostCleaner; Llm/GroqClient; Labelling/PostLabeller; Embeddings/ (E5Embedder, PostEmbedder); Narratives/NarrativeBuilder; Briefs/BriefWriter; Dashboard/DashboardReader; Topics/TopicEditor; Labelling/HumanReview; Pipeline/ (queue and background worker)
+    ├── PakPulse.Infrastructure/  ← database access: DbContext, one configuration per table, enum converter; Collection/ (the Apify X collector and its parser, PostIngestion, CollectionRunner); Cleaning/PostCleaner; Llm/GroqClient; Labelling/PostLabeller; Embeddings/ (E5Embedder, PostEmbedder); Narratives/NarrativeBuilder; Briefs/BriefWriter; Dashboard/DashboardReader; Topics/TopicEditor; Labelling/HumanReview; Pipeline/ (queue and background worker)
     └── PakPulse.Api/             ← the app you run: Program.cs (startup + endpoints); reads the connection string from user secrets
 ```
 
@@ -84,7 +84,7 @@ First endpoints (2026-12-19), for loading data. Provisional: the dashboard's end
 | `GET /health/db` | Checks the database connection |
 | `POST /topics` | Creates a topic with keywords: `{ "name", "description", "keywords": [{ "keyword", "language" }] }` |
 | `GET /topics` | Lists topics with keyword, post and round counts |
-| `POST /topics/{id}/collect?maxPosts=100&test=true` | Runs one collection round through the registered X collector (mock data for now) |
+| `POST /topics/{id}/collect?maxPosts=100&test=true` | Runs one collection round through the X collector (Apify; costs money, capped per run) |
 | `POST /topics/{id}/clean` | Cleans the topic's new posts and tags their language ([D-024](../../docs/DECISIONS.md#d-024-cleaning-rules-and-language-tagging-in-the-backend)); safe to run again |
 | `POST /topics/{id}/label?maxPosts=100&test=true` | Labels clean posts that have no label yet, with Groq ([D-025](../../docs/DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)); safe to run again. Takes minutes: the free plan allows about 8,000 tokens a minute |
 | `POST /topics/{id}/embed` | Stores an embedding for each clean post that has none (local model, no cost); safe to run again |
@@ -97,7 +97,7 @@ First endpoints (2026-12-19), for loading data. Provisional: the dashboard's end
 | `POST /topics/{id}/pipeline` | "Collect now": queues collect, clean, label, embed, narratives and brief to run in the background (`PipelineWorker`). 202 = started, 409 = already running. Round size: `Collection:MaxPostsPerRound` |
 | `GET /dashboard?topicId=` | Everything the dashboard shows, in its own shapes (`app/frontend/src/lib/types.ts`); without `topicId`, the newest active topic. Off-topic posts and test rounds are left out |
 
-**X source:** `Collection:XSource` in `appsettings.json` picks the collector. `mock` (`MockXCollector`) reads `Collection/MockData/x-mock-tweets.json`, 500 fictional tweets in the xquik actor's output shape. `apify` (`ApifyXCollector`) runs the xquik actor on Apify for real tweets, with a hard charge cap per run (`Apify:MaxChargeUsdPerRun`). Both use `XquikTweetParser`. For a one-off real run without changing the file: start the API with `Collection__XSource=apify`.
+**X source:** `ApifyXCollector` runs the xquik actor on Apify for real tweets and parses them with `XquikTweetParser`. Every run has a hard charge cap (`Apify:MaxChargeUsdPerRun`); a round collects up to `Collection:MaxPostsPerRound` posts (150 for now). The mock collector and its 500 fictional tweets were removed on 2026-12-19.
 
 ## Database schema
 
