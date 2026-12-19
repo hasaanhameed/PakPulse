@@ -1,4 +1,10 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
+using PakPulse.Core.Entities;
+using PakPulse.Core.Enums;
 using PakPulse.Infrastructure;
+using PakPulse.Infrastructure.Collection;
 using PakPulse.Infrastructure.Data;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -8,6 +14,10 @@ var connectionString = builder.Configuration.GetConnectionString("PakPulse")
     ?? throw new InvalidOperationException("Connection string 'PakPulse' is missing. Set it with dotnet user-secrets.");
 builder.Services.AddInfrastructure(connectionString);   // register the database (DI)
 
+// Enums travel as snake_case text in JSON, the same as in the database: Language.RomanUr <-> "roman_ur".
+builder.Services.ConfigureHttpJsonOptions(o =>
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower)));
+
 var app = builder.Build();
 
 app.MapGet("/health/db", async (PakPulseDbContext db) =>   // db is supplied by DI
@@ -15,4 +25,44 @@ app.MapGet("/health/db", async (PakPulseDbContext db) =>   // db is supplied by 
         ? Results.Ok("Database connection OK")
         : Results.Problem("Cannot reach the database"));
 
+// ----- Topics -----
+
+app.MapPost("/topics", async (NewTopic body, PakPulseDbContext db) =>
+{
+    var topic = new Topic
+    {
+        Name = body.Name,
+        Description = body.Description,
+        Keywords = body.Keywords.Select(k => new TopicKeyword { Keyword = k.Keyword, Language = k.Language }).ToList(),
+    };
+    db.Topics.Add(topic);
+    await db.SaveChangesAsync();
+    return Results.Created($"/topics/{topic.Id}", new { topic.Id });
+});
+
+app.MapGet("/topics", async (PakPulseDbContext db) =>
+    await db.Topics
+        .OrderBy(t => t.Id)
+        .Select(t => new { t.Id, t.Name, t.IsActive, Keywords = t.Keywords.Count, Posts = t.Posts.Count, Rounds = t.CollectionRounds.Count })
+        .ToListAsync());
+
+// ----- Collection -----
+
+// Runs one collection round. test=true marks it as a trial run (D-007: test on ~100 posts first).
+app.MapPost("/topics/{topicId:long}/collect", async (long topicId, CollectionRunner runner, int maxPosts = 100, bool test = true) =>
+{
+    try
+    {
+        return Results.Ok(await runner.RunAsync(topicId, maxPosts, test));
+    }
+    catch (KeyNotFoundException e)
+    {
+        return Results.NotFound(e.Message);
+    }
+});
+
 app.Run();
+
+// Request bodies
+record NewTopic(string Name, string? Description, List<NewKeyword> Keywords);
+record NewKeyword(string Keyword, Language Language);
