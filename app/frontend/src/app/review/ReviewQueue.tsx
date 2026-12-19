@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 
+import { saveReview } from "@/app/actions";
 import { PostMeta, PostText } from "@/components/PostCard";
 import { REVIEW_THRESHOLD } from "@/lib/config";
 import { formatConfidence } from "@/lib/format";
@@ -95,9 +96,14 @@ export function ReviewQueue({ posts, initialId }: { posts: Post[]; initialId?: s
   );
   const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
   const [drafts, setDrafts] = useState<Record<string, Values>>({});
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | undefined>();
 
-  const selected = posts.find((p) => p.id === selectedId) ?? null;
+  // A saved post leaves the queue when the page reloads its data, so fall back to the next open post.
+  const selected =
+    posts.find((p) => p.id === selectedId) ?? posts.find((p) => !outcomes[p.id]) ?? posts[0] ?? null;
   const done = Object.keys(outcomes).length;
+  const open = posts.filter((p) => !outcomes[p.id]).length;
   const draft = selected ? drafts[selected.id] ?? outcomes[selected.id]?.values ?? modelValues(selected) : null;
   const changed = useMemo(() => {
     if (!selected || !draft) return false;
@@ -125,7 +131,15 @@ export function ReviewQueue({ posts, initialId }: { posts: Post[]; initialId?: s
     if (next) setSelectedId(next.id);
   };
 
-  const record = (status: Outcome["status"]) => {
+  const record = async (status: Outcome["status"]) => {
+    // Skipping stays in this tab: the post stays in the queue. Confirmed and corrected labels are saved.
+    if (status !== "skipped") {
+      setSaving(true);
+      const result = await saveReview(selected.id, { ...draft, corrected: status === "corrected" });
+      setSaving(false);
+      setError(result.message);
+      if (!result.ok) return;
+    }
     setOutcomes((o) => ({ ...o, [selected.id]: { status, values: draft } }));
     goNext();
   };
@@ -189,12 +203,12 @@ export function ReviewQueue({ posts, initialId }: { posts: Post[]; initialId?: s
       <aside className={styles.queue} aria-label="Posts to review">
         <p className={styles.progress}>
           <span className="tabular">
-            {done} of {posts.length}
+            {done}
           </span>{" "}
-          mock posts reviewed in this session
+          reviewed in this session, <span className="tabular">{open}</span> left
         </p>
         <div className={styles.progressTrack} aria-hidden="true">
-          <span style={{ width: `${(done / posts.length) * 100}%` }} />
+          <span style={{ width: `${(done / Math.max(done + open, 1)) * 100}%` }} />
         </div>
         <ul className={styles.items}>
           {posts.map((p) => {
@@ -255,8 +269,13 @@ export function ReviewQueue({ posts, initialId }: { posts: Post[]; initialId?: s
         </div>
 
         <div className={styles.actions}>
-          <button type="button" className="btn btn-primary" onClick={() => record(changed ? "corrected" : "confirmed")}>
-            {changed ? "Save correction" : "Confirm AI labels"}
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={saving}
+            onClick={() => record(changed ? "corrected" : "confirmed")}
+          >
+            {saving ? "Saving…" : changed ? "Save correction" : "Confirm AI labels"}
           </button>
           {changed && (
             <button
@@ -267,12 +286,18 @@ export function ReviewQueue({ posts, initialId }: { posts: Post[]; initialId?: s
               Reset to AI labels
             </button>
           )}
-          <button type="button" className="btn btn-quiet" onClick={() => record("skipped")}>
+          <button type="button" className="btn btn-quiet" disabled={saving} onClick={() => record("skipped")}>
             Skip for now
           </button>
           <p className={styles.saveNote}>
-            Lowest score on this post: {formatConfidence(lowestConfidence(selected))}. Decisions stay in this
-            tab until the backend can store them.
+            {error ? (
+              <span role="alert">Not saved: {error}</span>
+            ) : (
+              <>
+                Lowest score on this post: {formatConfidence(lowestConfidence(selected))}. Your labels are saved
+                beside the AI&apos;s and become the test set; skipped posts stay in the queue.
+              </>
+            )}
           </p>
         </div>
       </section>
