@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using PakPulse.Core.Collection;
+using PakPulse.Infrastructure.Collection;
 using PakPulse.Infrastructure.Data;
 
 namespace PakPulse.Infrastructure;
@@ -15,6 +17,13 @@ public static class DependencyInjection
         services.AddDbContext<PakPulseDbContext>(options => options
             .UseNpgsql(connectionString, npgsql => npgsql.UseVector())
             .UseSnakeCaseNamingConvention());
+
+        // Scoped, like the DbContext they use: one instance per request.
+        services.AddScoped<PostIngestion>();
+        services.AddScoped<CollectionRunner>();
+
+        // The X source. Mock data until an Apify actor works; then swap this one line (D-015).
+        services.AddScoped<ISourceCollector, MockXCollector>();
 
         return services;
     }
