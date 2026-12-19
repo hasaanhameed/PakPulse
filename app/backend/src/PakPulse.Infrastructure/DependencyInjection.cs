@@ -12,6 +12,8 @@ using PakPulse.Infrastructure.Dashboard;
 using PakPulse.Infrastructure.Data;
 using PakPulse.Infrastructure.Labelling;
 using PakPulse.Infrastructure.Llm;
+using PakPulse.Infrastructure.Pipeline;
+using PakPulse.Infrastructure.Topics;
 
 namespace PakPulse.Infrastructure;
 
@@ -36,6 +38,12 @@ public static class DependencyInjection
         services.AddScoped<NarrativeBuilder>();
         services.AddScoped<BriefWriter>();
         services.AddScoped<DashboardReader>();
+        services.AddScoped<TopicEditor>();
+        services.AddScoped<HumanReview>();
+
+        // "Collect now": a shared queue, and a background worker that runs the whole pipeline for each queued topic.
+        services.AddSingleton<PipelineQueue>();
+        services.AddHostedService<PipelineWorker>();
 
         // Singleton: one copy of the 470 MB embedding model for the whole app, loaded on first use.
         services.AddSingleton<IEmbedder, E5Embedder>();

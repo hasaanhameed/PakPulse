@@ -12,6 +12,8 @@ using PakPulse.Infrastructure.Dashboard;
 using PakPulse.Infrastructure.Data;
 using PakPulse.Infrastructure.Embeddings;
 using PakPulse.Infrastructure.Narratives;
+using PakPulse.Infrastructure.Pipeline;
+using PakPulse.Infrastructure.Topics;
 using PakPulse.Infrastructure.Labelling;
 using PakPulse.Infrastructure.Llm;
 
@@ -168,6 +170,34 @@ app.MapGet("/topics/{topicId:long}/brief", async (long topicId, PakPulseDbContex
         })
         .ToListAsync();
     return Results.Ok(new { brief.Id, brief.BriefDate, brief.Model, brief.CreatedAt, Sections = BriefFormat.Parse(brief.ContentMarkdown), Posts = posts });
+});
+
+// ----- Saving from the dashboard -----
+
+// The topic form: name, description, and the full keyword and account lists (they replace the old ones).
+app.MapPut("/topics/{topicId:long}", async (long topicId, TopicInput body, TopicEditor editor) =>
+{
+    try { await editor.UpdateAsync(topicId, body); return Results.NoContent(); }
+    catch (KeyNotFoundException e) { return Results.NotFound(e.Message); }
+    catch (ArgumentException e) { return Results.BadRequest(e.Message); }
+});
+
+// The review queue: an analyst confirms or corrects a post's labels.
+app.MapPost("/posts/{postId:long}/review", async (long postId, ReviewInput body, HumanReview review) =>
+{
+    try { await review.SaveAsync(postId, body); return Results.NoContent(); }
+    catch (KeyNotFoundException e) { return Results.NotFound(e.Message); }
+    catch (ArgumentException e) { return Results.BadRequest(e.Message); }
+});
+
+// "Collect now": queue the whole pipeline (collect, clean, label, embed, narratives, brief) to run in the background.
+// 202 Accepted = started; it finishes later. The dashboard shows progress from pipeline_runs.
+app.MapPost("/topics/{topicId:long}/pipeline", async (long topicId, PipelineQueue queue, PakPulseDbContext db) =>
+{
+    if (!await db.Topics.AnyAsync(t => t.Id == topicId)) return Results.NotFound($"Topic {topicId} not found.");
+    return queue.TryEnqueue(topicId)
+        ? Results.Accepted()
+        : Results.Conflict("A run for this topic is already queued or running.");
 });
 
 // ----- Dashboard -----

@@ -5,6 +5,7 @@ using PakPulse.Core.Briefs;
 using PakPulse.Core.Enums;
 using PakPulse.Infrastructure.Data;
 using PakPulse.Infrastructure.Labelling;
+using PakPulse.Infrastructure.Pipeline;
 
 namespace PakPulse.Infrastructure.Dashboard;
 
@@ -19,8 +20,10 @@ public sealed record PostView(string Id, string Platform, string Language, strin
 public sealed record SnapshotView(string Id, string Label, DateTime? CollectedAt, DateTime? WindowStart, int Posts,
     Dictionary<string, int> ByStance, Dictionary<string, int> ByPlatform);
 public sealed record AccountView(string Platform, string Handle, string Category);
+public sealed record PipelineRunView(string Stage, string Status, DateTime StartedAt, DateTime? FinishedAt, int? ItemsIn, int? ItemsOut, string? Error);
+public sealed record PipelineView(bool Running, List<PipelineRunView> Runs);
 public sealed record TopicView(string Id, string Name, string Description, Dictionary<string, List<string>> Keywords,
-    List<AccountView> Accounts, List<SnapshotView> Snapshots);
+    List<AccountView> Accounts, List<SnapshotView> Snapshots, PipelineView Pipeline);
 public sealed record KeyTermView(string Text, string Language);
 public sealed record NarrativeView(string Id, string Title, string Summary, List<KeyTermView> KeyTerms, List<int> BySnapshot,
     Dictionary<string, int> Stance, double SarcasmShare, List<string> MainLanguages);
@@ -42,7 +45,7 @@ public sealed record DashboardView(TopicView Topic, OverviewView Overview, List<
 /// - Only full collection rounds are shown; test rounds are samples and would distort the round-by-round view.
 /// - Posts from a file import (the mock data) get no source link, because their links are made up.
 /// </summary>
-public class DashboardReader(PakPulseDbContext db, IOptions<LabellingOptions> labelling)
+public class DashboardReader(PakPulseDbContext db, IOptions<LabellingOptions> labelling, PipelineQueue pipeline)
 {
     private static readonly string[] Stances = ["supportive", "neutral", "critical"];
     private static readonly string[] Sentiments = ["positive", "neutral", "negative"];
@@ -65,6 +68,7 @@ public class DashboardReader(PakPulseDbContext db, IOptions<LabellingOptions> la
                         && !db.PipelineRuns.Any(p => p.CollectionRoundId == r.Id && p.IsTestRun))
             .OrderBy(r => r.RoundNumber).ToListAsync(cancellationToken);
         var roundIds = rounds.Select(r => r.Id).ToList();
+        var runs = await db.PipelineRuns.Where(r => r.TopicId == topic.Id).OrderByDescending(r => r.Id).Take(8).ToListAsync(cancellationToken);
 
         var rows = await db.Posts
             .Where(p => p.TopicId == topic.Id && p.Status == PostStatus.Clean)
@@ -120,8 +124,9 @@ public class DashboardReader(PakPulseDbContext db, IOptions<LabellingOptions> la
         var topicView = new TopicView(topic.Id.ToString(), topic.Name, topic.Description ?? "",
             new[] { Language.En, Language.Ur, Language.RomanUr }.ToDictionary(lang => Snake(lang),
                 lang => topic.Keywords.Where(k => k.Language == lang).Select(k => k.Keyword).ToList()),
-            topic.Accounts.Select(a => new AccountView(Snake(a.Platform), a.Handle, Snake(a.Category ?? AccountCategory.Commentator))).ToList(),
-            snapshots);
+            topic.Accounts.Select(a => new AccountView(Snake(a.Platform), "@" + a.Handle, Snake(a.Category ?? AccountCategory.Commentator))).ToList(),
+            snapshots,
+            new PipelineView(pipeline.IsBusy(topic.Id), runs.Select(r => new PipelineRunView(Snake(r.Stage), Snake(r.Status), r.StartedAt, r.FinishedAt, r.ItemsIn, r.ItemsOut, r.Error)).ToList()));
 
         // Overview figures
         float threshold = labelling.Value.ReviewThreshold;
