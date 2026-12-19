@@ -83,6 +83,16 @@ app.MapPost("/topics/{topicId:long}/collect", async (long topicId, CollectionRun
     }
 });
 
+// Repairs posts collected without their text: looks them up by link and sets them back to "new" (costs a little).
+app.MapPost("/topics/{topicId:long}/refill", async (long topicId, PostRefiller refiller) =>
+{
+    try { return Results.Ok(await refiller.RunAsync(topicId)); }
+    catch (Exception e) when (e is InvalidOperationException or TimeoutException or HttpRequestException)
+    {
+        return Results.Problem(e.Message, statusCode: StatusCodes.Status502BadGateway);
+    }
+});
+
 // ----- Cleaning -----
 
 // Cleans the topic's new posts and tags their language. Posts already cleaned are left alone.

@@ -32,6 +32,7 @@ public static class DependencyInjection
         // Scoped, like the DbContext they use: one instance per request.
         services.AddScoped<PostIngestion>();
         services.AddScoped<CollectionRunner>();
+        services.AddScoped<PostRefiller>();
         services.AddScoped<PostCleaner>();
         services.AddScoped<PostLabeller>();
         services.AddScoped<PostEmbedder>();
