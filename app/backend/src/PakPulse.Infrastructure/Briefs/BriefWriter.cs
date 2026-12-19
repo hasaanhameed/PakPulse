@@ -51,15 +51,15 @@ public partial class BriefWriter(PakPulseDbContext db, ILlmClient llm, IOptions<
             .Select(n => new { n.Title, n.Summary, n.PostCount, n.ShareLatestRound, n.SharePreviousRound,
                                Examples = n.NarrativePosts.Where(np => np.IsRepresentative).Select(np => np.PostId).ToList() })
             .ToListAsync(cancellationToken);
-        if (labelled.Count == 0 || narratives.Count == 0)
-            throw new InvalidOperationException("Label the posts and build the narratives before writing a brief.");
-
         var run = new PipelineRun { TopicId = topicId, Stage = PipelineStage.Brief, StartedAt = DateTime.UtcNow, ItemsIn = labelled.Count };
         db.PipelineRuns.Add(run);
         await db.SaveChangesAsync(cancellationToken);
 
         try
         {
+            if (labelled.Count == 0 || narratives.Count == 0)
+                throw new InvalidOperationException("No narratives yet, so there is nothing to brief on. Collect more posts first.");
+
             // Evidence the model may cite
             var byId = posts.ToDictionary(p => p.Id);
             EvidencePost Evidence(long id)

@@ -65,15 +65,15 @@ public class NarrativeBuilder(PakPulseDbContext db, ILlmClient llm, IOptions<Gro
         // Small topics get fewer groups: each group needs MinNarrativePosts posts, and at least two groups are needed.
         int maxK = Math.Min(o.MaxClusters, posts.Count / o.MinNarrativePosts);
         int minK = Math.Min(o.MinClusters, maxK);
-        if (maxK < 2)
-            throw new InvalidOperationException($"Only {posts.Count} posts: too few to find narratives (at least {2 * o.MinNarrativePosts} needed). Collect another round.");
-
         var run = new PipelineRun { TopicId = topicId, Stage = PipelineStage.Narratives, StartedAt = DateTime.UtcNow, ItemsIn = posts.Count };
         db.PipelineRuns.Add(run);
         await db.SaveChangesAsync(cancellationToken);
 
         try
         {
+            if (maxK < 2)
+                throw new InvalidOperationException($"Only {posts.Count} posts: too few to find narratives (at least {2 * o.MinNarrativePosts} needed). Collect another round.");
+
             // 1-2. Group
             var vectors = VectorMath.CentreByGroup(posts.Select(p => p.Vector).ToList(), posts.Select(p => p.Language).ToList());
             var (labels, k, silhouette) = BestKMeans(vectors, minK, maxK, o.SilhouetteSample);
