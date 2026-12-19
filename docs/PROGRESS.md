@@ -12,13 +12,21 @@
 
 Research is complete and the architecture is proposed. **The dashboard shows the backend's data** ([Frontend design](../app/frontend/DESIGN.md#data)). **The database is set up on Supabase** (16 tables; see [Database](DATABASE.md)). **The backend has its Core, Infrastructure and Api layers and connects to Supabase** ([Backend guide](../app/backend/CLAUDE.md#project-layout)). **Collection and cleaning run on 500 mock tweets** (the Apify X actors were down when tested). **LLM labelling runs on Groq** ([D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)). **Narratives are built in the backend** with a local open-source embedding model. **The daily brief is written by the backend.**
 
-**Next up:** saving the topic form and review decisions through the API, and the demo topic and keywords (open question 2). The real X collector follows once an Apify actor works.
+**Next up:** the demo topic and keywords (open question 2), then real tweets. The real X collector follows once an Apify actor works.
 
 PakPulse is also the team's **Design and Analysis of Algorithms course project** (presentations in the last weeks of the semester). The plan is in [DAA course project](#daa-course-project).
 
 ## Update log
 
 Newest first. One entry per round of work: what changed and where to read about it.
+
+### 2026-12-19: Dashboard saves to the backend (Hasaan)
+
+- **Topic form:** "Save topic" saves the name, description, keywords and key accounts (`PUT /topics/{id}`).
+- **Review queue:** "Confirm" and "Save correction" save the analyst's labels as a new human label with confidence 1.0; the AI's label is kept beside it, so each pair goes into the test set ([D-013](DECISIONS.md#d-013-confidence-score-on-every-label), [D-014](DECISIONS.md#d-014-build-a-labelled-domain-dataset)). The post's review items are resolved and it leaves the queue. "Skip for now" is not saved.
+- **"Collect now":** runs the whole pipeline (collect, clean, label, embed, narratives, brief) in the background with .NET's `BackgroundService` and a `Channel` queue, so a run of several minutes doesn't hold the page. The collection panel shows the latest steps from `pipeline_runs`, including errors. A second start while one runs is refused.
+- **Checked** through the API: the topic and review saves (then undone), and a full background run on the mock topic in about a minute. It added a second full round, identical to the first, because the mock file is the same 500 tweets. The buttons themselves were not clicked (no browser access in this session).
+- **Next:** real tweets (retry xquik; demo topic and keywords, open question 2).
 
 ### 2026-12-19: Dashboard connected to the backend (Hasaan)
 
@@ -27,7 +35,6 @@ Newest first. One entry per round of work: what changed and where to read about 
 - **Choices:** off-topic posts are left out of the dashboard and of narratives (the "navy blue suit" group is gone; 7 narratives now). "Mixed" mood shows as neutral. Test rounds are hidden. Mock posts get no source link.
 - **Checked:** every screen loads with the mock topic's data (411 on-topic posts); `GET /dashboard` takes under a second. Not checked by eye yet (no browser access in this session).
 - **Found:** after the changes every page failed on the Urdu Google font; deleting the `.next` build cache fixed it. Next.js 16.4.2 also printed a security upgrade notice when starting (not acted on).
-- **Not built yet:** saving the topic form and review decisions to the backend.
 
 ### 2026-12-19: Daily brief (Hasaan)
 
@@ -171,7 +178,7 @@ Newest first. One entry per round of work: what changed and where to read about 
 - [x] 7. LLM labelling (mood, stance, sarcasm + confidence) (2026-12-19, on mock data; [D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)).
 - [x] 8. Embeddings + narrative grouping (2026-12-19, on mock data; [D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)).
 - [x] 9. Daily brief generation (2026-12-19, on mock data).
-- [ ] 10. Dashboard screens ([Frontend design](../app/frontend/DESIGN.md)). *In progress: all screens built on mock data (2026-10-19) and redesigned (2026-10-22, [D-022](DECISIONS.md#d-022-dashboard-look-the-forest-frame)); connected to the backend API on 2026-12-19; the topic form and review buttons don't save yet.*
+- [ ] 10. Dashboard screens ([Frontend design](../app/frontend/DESIGN.md)). *In progress: all screens built on mock data (2026-10-19) and redesigned (2026-10-22, [D-022](DECISIONS.md#d-022-dashboard-look-the-forest-frame)); connected to the backend API and saving through it on 2026-12-19.*
 - [ ] 11. Run 2–3 collection rounds (~6,000 posts) and save them.
 - [ ] 12. Demo rehearsal using saved data only.
 

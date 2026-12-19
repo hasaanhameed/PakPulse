@@ -177,7 +177,7 @@ If every page fails with a Google font error (`next/font/google queries have exa
 
 | Path | What it holds |
 |---|---|
-| `src/app/` | One folder per screen: overview (`page.tsx`), `narratives/`, `posts/`, `brief/`, `review/`, `topic/` |
+| `src/app/` | One folder per screen: overview (`page.tsx`), `narratives/`, `posts/`, `brief/`, `review/`, `topic/`; `actions.ts` holds the Server Actions that save to the backend |
 | `src/components/` | Shared pieces: sidebar and nav icons, logo mark, page header, info tip, post card, label chips, confidence meter, platform icons, proportion bar, pulse chart, sparkline, round columns, skeletons |
 | `src/lib/api.ts` | **The only data source.** Loads everything from the backend's `GET /dashboard` once per page render (React `cache`), then filters, sorts and pages it |
 | `src/lib/mock/` | Hand-written mock topic, posts, narratives, aggregates and briefs, used only with `PAKPULSE_DATA=mock`. Not real data |
@@ -195,7 +195,7 @@ The dashboard gets data **only from the backend API**, never directly from the d
 
 - Language codes are the database's: `en`, `ur`, `roman_ur`, `mixed`, `other` (keywords use the first three).
 - Off-topic posts are left out. "Mixed" mood is shown as neutral. Only full collection rounds are shown, not test rounds.
-- The topic form and the review queue's buttons still work only in the page; saving them to the backend is not built yet.
+- **Saving** goes through Server Actions in `src/app/actions.ts`, which call the backend and then reload the page's data: the topic form (`PUT /topics/{id}`), "Collect now" (`POST /topics/{id}/pipeline`, which runs the whole pipeline in the background; the collection panel shows its latest steps) and the review queue's confirm and correct (`POST /posts/{id}/review`). "Skip for now" stays in the page. With `PAKPULSE_DATA=mock` nothing is saved.
 
 # Never use these
 

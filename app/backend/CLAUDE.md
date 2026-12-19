@@ -69,7 +69,7 @@ app/backend/
 ├── PakPulse.slnx              ← solution: groups the projects
 └── src/
     ├── PakPulse.Core/            ← entities (one per table), enums (one per allowed-values list), Algorithms/ (DAA course algorithms) Collection/ (ISourceCollector and the common post format) and Cleaning/ (text normaliser, language detector) and Labelling/ (ILlmClient, the labelling prompt), Embeddings/ (IEmbedder, vector helpers), Narratives/ (naming prompt) and Briefs/ (brief prompt and Markdown format); no packages
-    ├── PakPulse.Infrastructure/  ← database access: DbContext, one configuration per table, enum converter; Collection/ (the X collector and its parser, mock data, PostIngestion, CollectionRunner); Cleaning/PostCleaner; Llm/GroqClient; Labelling/PostLabeller; Embeddings/ (E5Embedder, PostEmbedder); Narratives/NarrativeBuilder; Briefs/BriefWriter; Dashboard/DashboardReader
+    ├── PakPulse.Infrastructure/  ← database access: DbContext, one configuration per table, enum converter; Collection/ (the X collector and its parser, mock data, PostIngestion, CollectionRunner); Cleaning/PostCleaner; Llm/GroqClient; Labelling/PostLabeller; Embeddings/ (E5Embedder, PostEmbedder); Narratives/NarrativeBuilder; Briefs/BriefWriter; Dashboard/DashboardReader; Topics/TopicEditor; Labelling/HumanReview; Pipeline/ (queue and background worker)
     └── PakPulse.Api/             ← the app you run: Program.cs (startup + endpoints); reads the connection string from user secrets
 ```
 
@@ -92,6 +92,9 @@ First endpoints (2026-12-19), for loading data. Provisional: the dashboard's end
 | `GET /topics/{id}/narratives` | The topic's narratives, biggest first, with shares, growth and example posts |
 | `POST /topics/{id}/brief` | Writes today's brief with the stronger model; replaces today's earlier one |
 | `GET /topics/{id}/brief` | The latest brief as sections of claims, each with the ids of the posts it cites, plus those posts |
+| `PUT /topics/{id}` | Saves the topic form: name, description, and the full keyword and account lists (replacing the old ones) |
+| `POST /posts/{id}/review` | Saves an analyst's confirmation or correction as a new human label (the AI label is kept) and resolves the post's review items |
+| `POST /topics/{id}/pipeline` | "Collect now": queues collect, clean, label, embed, narratives and brief to run in the background (`PipelineWorker`). 202 = started, 409 = already running. Round size: `Collection:MaxPostsPerRound` |
 | `GET /dashboard?topicId=` | Everything the dashboard shows, in its own shapes (`app/frontend/src/lib/types.ts`); without `topicId`, the newest active topic. Off-topic posts and test rounds are left out |
 
 **X source:** `DependencyInjection.cs` registers `MockXCollector`, which reads `Collection/MockData/x-mock-tweets.json` (500 fictional tweets in the xquik Apify actor's output shape). When the actor works, add `ApifyXCollector` using the same `XquikTweetParser` and change that one registration.
