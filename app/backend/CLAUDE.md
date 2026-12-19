@@ -68,7 +68,7 @@ These follow the milestones in [Progress](../../docs/PROGRESS.md#prototype-miles
 app/backend/
 ├── PakPulse.slnx              ← solution: groups the projects
 └── src/
-    ├── PakPulse.Core/            ← entities (one per table) and enums (one per allowed-values list); no packages
+    ├── PakPulse.Core/            ← entities (one per table), enums (one per allowed-values list) and Algorithms/ (DAA course algorithms); no packages
     ├── PakPulse.Infrastructure/  ← database access: DbContext, one configuration per table, enum converter
     └── PakPulse.Api/             ← the app you run: Program.cs (startup + endpoints); reads the connection string from user secrets
 ```

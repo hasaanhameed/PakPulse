@@ -147,7 +147,7 @@ For each algorithm the project records:
 
 The deliverables are the algorithms running inside the pipeline and dashboard, plus a report with the complexity analysis and graphs.
 
-Measurements use saved collection rounds or mock data only, never fresh scraping. **Where the algorithm code and the benchmarks live is TBD — to confirm with the team** ([Progress → Open questions](PROGRESS.md#open-questions)).
+Measurements use saved collection rounds or mock data only, never fresh scraping. The algorithm code lives in `PakPulse.Core/Algorithms/` in the backend ([Backend guide](../app/backend/CLAUDE.md#project-layout)). **Where the benchmarks run is TBD — to confirm with the team** ([Progress → Open questions](PROGRESS.md#open-questions)).
 
 ## Cost model
 

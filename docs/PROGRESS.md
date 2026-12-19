@@ -20,6 +20,15 @@ PakPulse is also the team's **Design and Analysis of Algorithms course project**
 
 Newest first. One entry per round of work: what changed and where to read about it.
 
+### 2026-12-19: DAA algorithms written (Hasaan)
+
+- **What:** added `PakPulse.Core/Algorithms/`: naïve, KMP and Rabin-Karp keyword matchers behind one `IStringMatcher` interface, a Rabin-Karp copy-paste detector, First Fit and First Fit Decreasing bin packing with a lower bound, a binary min-heap, and top-K (heap and sort-everything baseline). Each takes an optional `OperationCounter` that counts comparisons for the benchmarks. Written by us, as [D-023](DECISIONS.md#d-023-use-course-algorithms-only-where-they-fit-naturally) says.
+- **Checked:** a throwaway test program (not committed) compared every algorithm with a simple reference answer on thousands of random inputs, including Urdu text. All passed.
+- **First numbers:** on a worst case for naïve matching (10,000 characters), naïve made 507,450 comparisons, KMP 19,950 and Rabin-Karp 9,950. Top 10 of 6,000 posts took 6,298 comparisons with the heap and 80,146 by sorting.
+- **Found:** with a limit of 20 posts per request, First Fit Decreasing can use *more* requests than First Fit (503 vs 468 on random sizes); without the limit it matches the lower bound. The 11/9 guarantee is for plain bin packing only. Worth covering in the report.
+- **Added:** root rule 12, use existing libraries and keep it simple, except the course algorithms ([Root guide](../CLAUDE.md#working-rules-for-claude-code)).
+- **Next:** a relevance score (keyword hits + engagement) ranked with top-K, then benchmarks and API endpoints.
+
 ### 2026-12-09: DAA course project plan (Rohail)
 
 - **What:** PakPulse will also be the semester project for the Design and Analysis of Algorithms course. Three course topics that fit the pipeline naturally were chosen: string matching, greedy bin packing (with NP-completeness) and heaps for top-K. Topics that would have to be forced in were left out.
@@ -108,10 +117,10 @@ The algorithms and how they are analysed: [Architecture → Algorithms](ARCHITEC
 
 - [x] Project description drafted for the course post (2026-12-09).
 - [ ] Get the course's project requirements document and update this plan to match (open question 16).
-- [ ] Decide where the algorithm code and benchmarks live (open question 13).
-- [ ] String matching: naïve, KMP and Rabin-Karp, with keyword matching and copy-paste detection.
-- [ ] Greedy bin packing: First Fit and First Fit Decreasing for LLM batches.
-- [ ] Top-K with a min-heap.
+- [ ] Decide where the algorithm code and benchmarks live (open question 13). *Code: `PakPulse.Core/Algorithms/` (2026-12-19). Benchmarks: still open.*
+- [x] String matching: naïve, KMP and Rabin-Karp, with keyword matching and copy-paste detection (code 2026-12-19; not yet wired into the pipeline).
+- [x] Greedy bin packing: First Fit and First Fit Decreasing for LLM batches (code 2026-12-19).
+- [x] Top-K with a min-heap (code 2026-12-19).
 - [ ] Benchmarks on post data at increasing sizes (mock data until the collection rounds are saved).
 - [ ] Written analysis per algorithm: fit, complexity, correctness, measured results.
 - [ ] Presentation. Date **TBD — to confirm with the team**.
@@ -154,7 +163,7 @@ Budget tips:
 | 10 | **API endpoints.** | Open (to define at build time). Database schema and common post format resolved 2026-10-20: [Database](DATABASE.md) |
 | 11 | **Brief format:** keep it as plain text, or store it as structured sections with links per claim, as the dashboard shows it? | Open (only matters once briefs are generated) |
 | 12 | **Roman Urdu code:** the dashboard uses `ru`, the database uses `roman_ur` (`ru` is the standard code for Russian). Suggested: change the dashboard to `roman_ur`. | Open |
-| 13 | **DAA algorithm code:** where does it live (a .NET class library in the backend, or the proposed Python NLP service, which depends on open question 1), and where do the benchmarks run? | Open |
+| 13 | **DAA algorithm code:** where does it live (a .NET class library in the backend, or the proposed Python NLP service, which depends on open question 1), and where do the benchmarks run? | Partly resolved 2026-12-19: code in `PakPulse.Core/Algorithms/`. Benchmarks: open |
 | 14 | **DAA submission:** what can be shown and submitted to the course? Docs stay client-generic; check that the presentation and any submitted code do too, and that raw scraped data is never shared. | Open |
 | 15 | **LLM request size limit** for bin packing: depends on the provider and model chosen in open question 3. | Open |
 | 16 | **DAA project requirements document:** not issued yet. Once it is, check the plan against it (number of algorithms, report format, deadlines, presentation) and update the docs. | Open |
