@@ -22,6 +22,16 @@ public class GroqOptions
     /// <summary>List prices in USD per million tokens, used to estimate spend. The free plan is not charged.</summary>
     public decimal InputUsdPerMillion { get; set; }
     public decimal OutputUsdPerMillion { get; set; }
+
+    /// <summary>The stronger model, for naming narratives and writing the brief (D-012).</summary>
+    public string StrongModel { get; set; } = "openai/gpt-oss-120b";
+    public decimal StrongInputUsdPerMillion { get; set; }
+    public decimal StrongOutputUsdPerMillion { get; set; }
+
+    /// <summary>Estimated cost of a call, at the list price of the model used.</summary>
+    public decimal EstimateCostUsd(LlmResult r) => r.Model == StrongModel
+        ? (r.InputTokens * StrongInputUsdPerMillion + r.OutputTokens * StrongOutputUsdPerMillion) / 1_000_000m
+        : (r.InputTokens * InputUsdPerMillion + r.OutputTokens * OutputUsdPerMillion) / 1_000_000m;
 }
 
 /// <summary>
@@ -41,7 +51,7 @@ public class GroqClient(HttpClient http, IOptions<GroqOptions> options, ILogger<
 
         var body = new JsonObject
         {
-            ["model"] = o.Model,
+            ["model"] = request.Strong ? o.StrongModel : o.Model,
             ["reasoning_effort"] = o.ReasoningEffort,
             ["messages"] = new JsonArray(
                 new JsonObject { ["role"] = "system", ["content"] = request.SystemPrompt },
@@ -71,7 +81,7 @@ public class GroqClient(HttpClient http, IOptions<GroqOptions> options, ILogger<
                 var usage = root.GetProperty("usage");
                 return new LlmResult(
                     root.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "",
-                    root.GetProperty("model").GetString() ?? o.Model,
+                    root.GetProperty("model").GetString() ?? (request.Strong ? o.StrongModel : o.Model),
                     usage.GetProperty("prompt_tokens").GetInt32(),
                     usage.GetProperty("completion_tokens").GetInt32());
             }
