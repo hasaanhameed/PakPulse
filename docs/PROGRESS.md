@@ -20,6 +20,12 @@ PakPulse is also the team's **Design and Analysis of Algorithms course project**
 
 Newest first. One entry per round of work: what changed and where to read about it.
 
+### 2026-12-19: Collection progress on Topic setup (Hasaan)
+
+- **What:** the collection panel shows where a run is: a progress bar and a vertical timeline of five steps in plain words (collecting posts, cleaning, reading posts with AI, finding the main storylines, writing the brief). Circles and lines are highlighted up to the current step; labelling shows "60 of 150 posts read"; a failed step says why in plain words; a topic waiting behind another says "Waiting to start". The page refreshes itself every 5 seconds while a run is going.
+- **Backend:** the queue now tells "running" from "queued" and when a run started; labelling saves its count after each batch; on startup the worker marks steps left "running" by a restart as failed, so they don't look stuck.
+- **Collection:** the first Navy run stayed busy for 10 minutes and was aborted ($0.009, no tweets); after the restart all five topics were queued again.
+
 ### 2026-12-19: Five real topics; mock data removed (Hasaan)
 
 - **Topics (open question 2):** Hasaan chose five from ten suggestions: Pakistan Navy & maritime security, Pakistan Army & ISPR, IMF programme & the economy, Petrol prices, Lahore smog. Each has 10 keywords (4 English, 3 Urdu, 3 Roman Urdu) and a description for stance. First round: 150 posts per topic, queued through the background pipeline.

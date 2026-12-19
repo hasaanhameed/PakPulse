@@ -192,7 +192,7 @@ The dashboard gets data **only from the backend API**, never directly from the d
 
 - Language codes are the database's: `en`, `ur`, `roman_ur`, `mixed`, `other` (keywords use the first three).
 - Off-topic posts are left out. "Mixed" mood is shown as neutral. Only full collection rounds are shown, not test rounds.
-- **Saving** goes through Server Actions in `src/app/actions.ts`, which call the backend and then reload the page's data: the topic form (`PUT /topics/{id}`), "Collect now" (`POST /topics/{id}/pipeline`, which runs the whole pipeline in the background; the collection panel shows its latest steps) and the review queue's confirm and correct (`POST /posts/{id}/review`). "Skip for now" stays in the page.
+- **Saving** goes through Server Actions in `src/app/actions.ts`, which call the backend and then reload the page's data: the topic form (`PUT /topics/{id}`), "Collect now" (`POST /topics/{id}/pipeline`, which runs the whole pipeline in the background; the collection panel shows its progress as a bar and a vertical timeline of five plain-language steps, with a live post count while labelling, plain reasons when a step fails, and refreshes itself every 5 seconds while a run is going or waiting) and the review queue's confirm and correct (`POST /posts/{id}/review`). "Skip for now" stays in the page.
 
 # Never use these
 
