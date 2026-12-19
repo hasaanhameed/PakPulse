@@ -10,15 +10,26 @@
 
 **Phase:** Prototype / proof of concept (last updated 2026-12-09)
 
-Research is complete and the architecture is proposed. **A first version of the dashboard exists, running on mock data** ([Frontend design](../app/frontend/DESIGN.md#mock-data)). **The database is set up on Supabase** (16 tables; see [Database](DATABASE.md)). **The backend has its Core, Infrastructure and Api layers and connects to Supabase** ([Backend guide](../app/backend/CLAUDE.md#project-layout)). **Collection and cleaning run on 500 mock tweets** (the Apify X actors were down when tested). There is no LLM labelling yet, and the dashboard is not yet connected to the backend.
+Research is complete and the architecture is proposed. **A first version of the dashboard exists, running on mock data** ([Frontend design](../app/frontend/DESIGN.md#mock-data)). **The database is set up on Supabase** (16 tables; see [Database](DATABASE.md)). **The backend has its Core, Infrastructure and Api layers and connects to Supabase** ([Backend guide](../app/backend/CLAUDE.md#project-layout)). **Collection and cleaning run on 500 mock tweets** (the Apify X actors were down when tested). **LLM labelling runs on Groq** ([D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)). There are no narratives or briefs yet, and the dashboard is not yet connected to the backend.
 
-**Next up:** LLM labelling of the 455 clean mock posts. First choose the LLM provider and models (open question 3). The real X collector follows once an Apify actor works.
+**Next up:** embeddings and narrative grouping on the 455 labelled mock posts (depends on open question 1, D-010), then the daily brief. The real X collector follows once an Apify actor works.
 
 PakPulse is also the team's **Design and Analysis of Algorithms course project** (presentations in the last weeks of the semester). The plan is in [DAA course project](#daa-course-project).
 
 ## Update log
 
 Newest first. One entry per round of work: what changed and where to read about it.
+
+### 2026-12-19: LLM labelling with Groq (Hasaan)
+
+- **What:** `ILlmClient` and the labelling prompt (`PakPulse.Core/Labelling/`), `GroqClient` (`PakPulse.Infrastructure/Llm/`) and `PostLabeller` (`PakPulse.Infrastructure/Labelling/`), run by `POST /topics/{id}/label`. Provider and model: [D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend). Settings in `appsettings.json` (`Groq`, `Labelling`); the key in user secrets as `Groq:ApiKey`.
+- **Result on the mock topic:** all 455 clean posts labelled, scored against the intended storyline of each mock tweet. Stance 97% correct (437 of 451; spam left out), sarcasm caught in 54 of 56 sarcastic posts. 2 posts went to the review queue. Cost $0 (free plan; about $0.02 at list price).
+- **Prompt fix:** with `label-v1` the model read "sarcasm confidence" as "how sarcastic", so 75 of 100 posts went to review. `label-v2` says confidence means "how sure you are" and lists common sarcasm signs. The v1 test labels were deleted.
+- **Found:** Groq rejected one answer that wrote the emotion "angry" instead of "anger" (HTTP 400, `json_validate_failed`); the client now asks again.
+- **Found:** the LLM's language guess matched the answer key for only 58% of posts (it over-uses "mixed"), against 92% for the cleaning rules. `posts.language` from cleaning stays the official tag; the LLM's guess is kept in `post_labels.language_detected`.
+- **DAA finding:** bin packing used 14 requests, the same as fixed batches of 20 and the lower bound. Mock posts are short, so the 20-posts-per-request limit binds before the token limit. Bin packing should save requests on real data with long posts and reply context, or with a higher post limit. Worth covering in the report.
+- **Open:** with the placeholder threshold 0.6, only 2 of 455 posts go to review, too few to build the labelled test set ([D-014](DECISIONS.md#d-014-build-a-labelled-domain-dataset)). The threshold is open question 9.
+- **Next:** embeddings and narrative grouping, then the daily brief.
 
 ### 2026-12-19: Cleaning and language tagging (Hasaan)
 
@@ -130,7 +141,7 @@ Newest first. One entry per round of work: what changed and where to read about 
 - [ ] 4. Repo scaffolding: database *done (Supabase, 2026-10-20)*; backend Core layer *done (2026-11-11)*, Infrastructure *done (2026-11-16)*, Api with database health check *done (2026-11-16)*; NLP service depends on [D-010](DECISIONS.md#d-010-add-a-python-nlp-service).
 - [ ] 5. Collectors (X first, then Instagram, then Threads), each tested on 100 posts. *In progress: collection pipeline built and running on 500 mock tweets (2026-12-19); the real X collector waits on a working Apify actor.*
 - [x] 6. Cleaning + language tagging (2026-12-19, on mock data; [D-024](DECISIONS.md#d-024-cleaning-rules-and-language-tagging-in-the-backend)).
-- [ ] 7. LLM labelling (mood, stance, sarcasm + confidence).
+- [x] 7. LLM labelling (mood, stance, sarcasm + confidence) (2026-12-19, on mock data; [D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)).
 - [ ] 8. Embeddings + narrative grouping.
 - [ ] 9. Daily brief generation.
 - [ ] 10. Dashboard screens ([Frontend design](../app/frontend/DESIGN.md)). *In progress: all screens built on mock data (2026-10-19) and redesigned (2026-10-22, [D-022](DECISIONS.md#d-022-dashboard-look-the-forest-frame)); still to connect to the backend API.*
@@ -145,7 +156,7 @@ The algorithms and how they are analysed: [Architecture → Algorithms](ARCHITEC
 - [ ] Get the course's project requirements document and update this plan to match (open question 16).
 - [ ] Decide where the algorithm code and benchmarks live (open question 13). *Code: `PakPulse.Core/Algorithms/` (2026-12-19). Benchmarks: still open.*
 - [x] String matching: naïve, KMP and Rabin-Karp, with keyword matching and copy-paste detection (code 2026-12-19; used in the cleaning step since 2026-12-19).
-- [x] Greedy bin packing: First Fit and First Fit Decreasing for LLM batches (code 2026-12-19).
+- [x] Greedy bin packing: First Fit and First Fit Decreasing for LLM batches (code 2026-12-19; used for labelling batches since 2026-12-19).
 - [x] Top-K with a min-heap (code 2026-12-19).
 - [ ] Benchmarks on post data at increasing sizes (mock data until the collection rounds are saved).
 - [ ] Written analysis per algorithm: fit, complexity, correctness, measured results.
@@ -162,7 +173,7 @@ Prototype budget: **Rs 2,000 (one-off)**. All figures are in Pakistani Rupees at
 | X data (~5,000 tweets) | Rs 200–550 | ≈ Rs 2 so far (actor tests, from Apify's free credit) |
 | Instagram data (~500–1,000 posts) | Rs 400–750 | |
 | Threads | Free (official API); fallback ~Rs 250–650 | |
-| AI analysis | Rs 300–800 | |
+| AI analysis | Rs 300–800 | Rs 0 so far (Groq free plan; labelling 455 posts would be ≈ Rs 6 at list price) |
 | Hosting | Rs 0 (local app + Supabase free plan) | Rs 0 |
 | **Total** | **~Rs 1,000–2,000** | |
 
@@ -179,19 +190,19 @@ Budget tips:
 |---|---|---|
 | 1 | **Python NLP service ([D-010](DECISIONS.md#d-010-add-a-python-nlp-service))**: accept it or go .NET-only? If accepted, where does it live in the repo? | Open (D-010 stays Proposed) |
 | 2 | **Demo topic** (a recent naval exercise or geopolitical event). | Open |
-| 3 | **LLM provider and models** for labelling and briefs ([D-012](DECISIONS.md#d-012-two-tier-llm-via-api)). | Open |
+| 3 | **LLM provider and models** for labelling and briefs ([D-012](DECISIONS.md#d-012-two-tier-llm-via-api)). | Resolved 2026-12-19: Groq, `gpt-oss-20b` for labels, `gpt-oss-120b` for the brief ([D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)) |
 | 4 | **Versions.** | Resolved: .NET 10 ([Phase 1 plan](PHASE1_DATABASE_PLAN.md)); Next.js App Router and Node 20.9+ ([D-019](DECISIONS.md#d-019-frontend-stack-app-router-css-modules-recharts)) |
 | 5 | **Frontend styling.** | Resolved: CSS Modules, no component library ([D-019](DECISIONS.md#d-019-frontend-stack-app-router-css-modules-recharts)); logo chosen 2026-10-20; look and feel 2026-10-22 ([D-022](DECISIONS.md#d-022-dashboard-look-the-forest-frame)) |
 | 6 | **X scraping provider:** Apify or twitterapi.io ([D-002](DECISIONS.md#d-002-use-ready-made-scraping-services-for-x-and-instagram)). | Leaning Apify with the `xquik/x-tweet-scraper` actor (2026-12-19), not yet confirmed: it was down when tested. Mock data meanwhile |
 | 7 | **Auth:** does the prototype need a login, or is it single-user and local? | Open |
 | 8 | **`.gitignore`.** | Resolved 2026-10-20: root `.gitignore` added (app/frontend keeps its own) |
-| 9 | **Review-queue confidence threshold** ([Flow → Human review loop](FLOW.md#human-review-loop)). | Open |
+| 9 | **Review-queue confidence threshold** ([Flow → Human review loop](FLOW.md#human-review-loop)). | Open. Placeholder 0.6 in `appsettings.json` sends only 2 of 455 mock posts to review; a higher value, or a random sample, may be needed to build the test set |
 | 10 | **API endpoints.** | Open (to define at build time). Database schema and common post format resolved 2026-10-20: [Database](DATABASE.md) |
 | 11 | **Brief format:** keep it as plain text, or store it as structured sections with links per claim, as the dashboard shows it? | Open (only matters once briefs are generated) |
 | 12 | **Roman Urdu code:** the dashboard uses `ru`, the database uses `roman_ur` (`ru` is the standard code for Russian). Suggested: change the dashboard to `roman_ur`. | Open |
 | 13 | **DAA algorithm code:** where does it live (a .NET class library in the backend, or the proposed Python NLP service, which depends on open question 1), and where do the benchmarks run? | Partly resolved 2026-12-19: code in `PakPulse.Core/Algorithms/`. Benchmarks: open |
 | 14 | **DAA submission:** what can be shown and submitted to the course? Docs stay client-generic; check that the presentation and any submitted code do too, and that raw scraped data is never shared. | Open |
-| 15 | **LLM request size limit** for bin packing: depends on the provider and model chosen in open question 3. | Open |
+| 15 | **LLM request size limit** for bin packing: depends on the provider and model chosen in open question 3. | Resolved 2026-12-19: about 1,500 tokens of post text and at most 20 posts per request, to stay under the free plan's 8,000 tokens a minute |
 | 16 | **DAA project requirements document:** not issued yet. Once it is, check the plan against it (number of algorithms, report format, deadlines, presentation) and update the docs. | Open |
 | — | Project name: **PakPulse**. | Resolved 2026-10-14 |
 | — | Client naming: **fully generic in all docs** (neither the end client nor the PR company is named). | Resolved 2026-10-14 |

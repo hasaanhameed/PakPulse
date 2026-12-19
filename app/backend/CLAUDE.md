@@ -68,8 +68,8 @@ These follow the milestones in [Progress](../../docs/PROGRESS.md#prototype-miles
 app/backend/
 ├── PakPulse.slnx              ← solution: groups the projects
 └── src/
-    ├── PakPulse.Core/            ← entities (one per table), enums (one per allowed-values list), Algorithms/ (DAA course algorithms) Collection/ (ISourceCollector and the common post format) and Cleaning/ (text normaliser, language detector); no packages
-    ├── PakPulse.Infrastructure/  ← database access: DbContext, one configuration per table, enum converter; Collection/ (the X collector and its parser, mock data, PostIngestion, CollectionRunner); Cleaning/PostCleaner
+    ├── PakPulse.Core/            ← entities (one per table), enums (one per allowed-values list), Algorithms/ (DAA course algorithms) Collection/ (ISourceCollector and the common post format) and Cleaning/ (text normaliser, language detector) and Labelling/ (ILlmClient, the labelling prompt); no packages
+    ├── PakPulse.Infrastructure/  ← database access: DbContext, one configuration per table, enum converter; Collection/ (the X collector and its parser, mock data, PostIngestion, CollectionRunner); Cleaning/PostCleaner; Llm/GroqClient; Labelling/PostLabeller
     └── PakPulse.Api/             ← the app you run: Program.cs (startup + endpoints); reads the connection string from user secrets
 ```
 
@@ -86,6 +86,7 @@ First endpoints (2026-12-19), for loading data. Provisional: the dashboard's end
 | `GET /topics` | Lists topics with keyword, post and round counts |
 | `POST /topics/{id}/collect?maxPosts=100&test=true` | Runs one collection round through the registered X collector (mock data for now) |
 | `POST /topics/{id}/clean` | Cleans the topic's new posts and tags their language ([D-024](../../docs/DECISIONS.md#d-024-cleaning-rules-and-language-tagging-in-the-backend)); safe to run again |
+| `POST /topics/{id}/label?maxPosts=100&test=true` | Labels clean posts that have no label yet, with Groq ([D-025](../../docs/DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)); safe to run again. Takes minutes: the free plan allows about 8,000 tokens a minute |
 
 **X source:** `DependencyInjection.cs` registers `MockXCollector`, which reads `Collection/MockData/x-mock-tweets.json` (500 fictional tweets in the xquik Apify actor's output shape). When the actor works, add `ApifyXCollector` using the same `XquikTweetParser` and change that one registration.
 
@@ -116,4 +117,5 @@ The tables already exist in Supabase. What each one holds, the allowed values an
   Run it from `src/PakPulse.Api`. User secrets are stored outside the repo, in your user profile, so they can never be committed by accident. `Maximum Pool Size=10` keeps us under the pooler's connection limit.
 - **Or edit the file directly:** the same setting lives in `%APPDATA%\Microsoft\UserSecrets\<UserSecretsId>\secrets.json` (the id is in `PakPulse.Api.csproj`), as `{ "ConnectionStrings:PakPulse": "<the string above>" }`.
 - Committed config (`appsettings.json`) may hold the connection string **without** the password, or nothing at all.
+- **Other secrets** go in user secrets the same way: `Apify:Token` (Apify, not used until the real X collector) and `Groq:ApiKey` (labelling). Non-secret settings (Groq model, prices, labelling batch sizes, review threshold, exchange rate) are in `appsettings.json`.
 - **If `/health/db` fails with `tenant/user ... not found`,** the Supabase project has probably paused itself. Free projects pause after 7 days without use. Open the project in the Supabase dashboard and click **Restore**, wait until it is running, then try again.

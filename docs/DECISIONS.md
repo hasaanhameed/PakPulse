@@ -41,6 +41,7 @@
 | [D-022](#d-022-dashboard-look-the-forest-frame) | Dashboard look: the Forest frame | Accepted |
 | [D-023](#d-023-use-course-algorithms-only-where-they-fit-naturally) | Use course algorithms only where they fit naturally | Accepted |
 | [D-024](#d-024-cleaning-rules-and-language-tagging-in-the-backend) | Cleaning rules and language tagging in the backend | Accepted |
+| [D-025](#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend) | Label posts with Groq (gpt-oss-20b) from the backend | Accepted |
 
 ---
 
@@ -244,6 +245,15 @@
 - **Consequences:** Fewer LLM calls and no lost posts for lack of a keyword. Coordinated copy-paste is still visible through the drop reasons. The language rules scored 93% on the mock data (errors only on code-mixed posts) and must be re-checked on real posts. If [D-010](#d-010-add-a-python-nlp-service) is accepted, language tagging could move to the NLP service.
 - **Alternatives considered:** Dropping posts with no keyword (loses too much); keeping near-copies as clean (pays to analyse the same text many times); a language detection library (none handles Roman Urdu); waiting for the Python NLP service (D-010 is still Proposed).
 - **See also:** [Architecture → Algorithms](ARCHITECTURE.md#algorithms-daa-course-project) · [Database](DATABASE.md)
+
+### D-025 Label posts with Groq (gpt-oss-20b) from the backend
+
+- **Date:** 2026-12-19 · **Status:** Accepted (Hasaan supplied a Groq API key)
+- **Context:** [D-012](#d-012-two-tier-llm-via-api) left the LLM provider open (open question 3). Hasaan has a Groq key on Groq's free plan (100 requests and 200,000 tokens a day, 8,000 tokens a minute).
+- **Decision:** Label posts with `openai/gpt-oss-20b` on Groq, called from the .NET backend through an `ILlmClient` interface (`GroqClient`), with a strict JSON schema, `reasoning_effort: low`, at most 20 posts and about 1,500 tokens of post text per request, packed with First Fit Decreasing. Prompt `label-v2`. The brief will use the stronger `openai/gpt-oss-120b` (not built yet).
+- **Consequences:** No cost on the free plan; list prices are $0.17 / $0.36 per million input / output tokens, so 455 posts would cost about $0.02. On the mock data: stance 97% correct, 54 of 56 sarcastic posts caught. The free plan's daily limits cap one day at roughly 2,000 posts, which is enough for the prototype. Groq's strict mode can still reject an answer that breaks the schema; the client asks again. Labelling runs in .NET, which is the ".NET-only" side of [D-010](#d-010-add-a-python-nlp-service) for this step; D-010 stays Proposed for embeddings and narratives. Changing provider is one new `ILlmClient` class.
+- **Alternatives considered:** `openai/gpt-oss-120b` for labels (twice the price; 20b was already accurate on the test), `qwen/qwen3.8-27b` (preview only, much dearer output), a paid Claude or OpenAI key (not needed while the free plan is enough).
+- **See also:** [Progress](PROGRESS.md) · [Backend guide](../app/backend/CLAUDE.md#api-endpoints)
 
 ---
 
