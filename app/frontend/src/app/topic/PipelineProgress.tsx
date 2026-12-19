@@ -32,6 +32,8 @@ function explain(error: string | null): string {
   if (error.includes("rate limit"))
     return "The AI's free daily allowance ran out. Posts not labelled yet are picked up by the next run.";
   if (error.includes("too few")) return "Not enough posts yet to find storylines. Collect another round.";
+  if (error.includes("No narratives yet")) return "No storylines yet, so there's nothing to brief on. Collect more posts first.";
+  if (error.includes("backend restarted")) return "Stopped because the backend restarted. Collect again to finish.";
   return error.length > 160 ? `${error.slice(0, 160)}…` : error;
 }
 
@@ -70,6 +72,13 @@ export function PipelineProgress({ pipeline }: { pipeline: NonNullable<Topic["pi
   if (pipeline.state === "running" && !states.includes("current") && !states.includes("failed")) {
     const next = states.indexOf("waiting");
     if (next !== -1) states[next] = "current";
+  }
+  // A run that ended part-way without an error (e.g. the backend restarted): mark where it stopped.
+  let stoppedBefore = -1;
+  if (!active && !states.includes("failed") && states.includes("waiting")) {
+    stoppedBefore = states.indexOf("waiting");
+    states[stoppedBefore] = "failed";
+    for (let i = 0; i < stoppedBefore; i++) if (states[i] === "current") states[i] = "done";
   }
 
   const label = runs.find((r) => r.stage === "label");
@@ -125,7 +134,9 @@ export function PipelineProgress({ pipeline }: { pipeline: NonNullable<Topic["pi
             state === "done"
               ? "Done"
               : state === "failed"
-                ? explain(failedRun?.error ?? null)
+                ? i === stoppedBefore
+                  ? "Didn't start: the run stopped before this step. Collect again to finish."
+                  : explain(failedRun?.error ?? null)
                 : state === "current"
                   ? i === 2 && label?.itemsIn
                     ? `In progress: ${formatNumber(label.itemsOut ?? 0)} of ${formatNumber(label.itemsIn)} posts read`
