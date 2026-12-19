@@ -30,16 +30,25 @@ interface DashboardData {
   briefs: Brief[];
 }
 
+/** fetch, with a plain message when the backend isn't running (instead of "fetch failed / ECONNREFUSED"). */
+async function get(url: string): Promise<Response> {
+  try {
+    return await fetch(url, { cache: "no-store" });
+  } catch {
+    throw new Error(`Can't reach the backend at ${API_URL}. Is it running? Start it with: dotnet run --project src/PakPulse.Api`);
+  }
+}
+
 // React's cache(): every function below calls loadData(), but within one page render it runs only once.
 const loadData = cache(async (): Promise<DashboardData> => {
   const topicId = (await cookies()).get(TOPIC_COOKIE)?.value ?? TOPIC_ID;
   let url = `${API_URL}/dashboard${topicId ? `?topicId=${encodeURIComponent(topicId)}` : ""}`;
   // no-store: fetch fresh data on every request, since a collection or labelling run can change it at any time.
-  let res = await fetch(url, { cache: "no-store" });
+  let res = await get(url);
   if (res.status === 404 && topicId) {
     // The picked topic no longer exists: fall back to the newest active topic.
     url = `${API_URL}/dashboard`;
-    res = await fetch(url, { cache: "no-store" });
+    res = await get(url);
   }
   if (!res.ok) throw new Error(`The backend answered ${res.status} for ${url}. Is it running, and does a topic exist?`);
   return res.json();
@@ -47,7 +56,7 @@ const loadData = cache(async (): Promise<DashboardData> => {
 
 /** Every topic, for the sidebar's picker. */
 export const getTopics = cache(async (): Promise<{ id: string; name: string }[]> => {
-  const res = await fetch(`${API_URL}/topics`, { cache: "no-store" });
+  const res = await get(`${API_URL}/topics`);
   if (!res.ok) throw new Error(`The backend answered ${res.status} for /topics.`);
   const topics: { id: number; name: string; isActive: boolean }[] = await res.json();
   return topics.filter((t) => t.isActive).map((t) => ({ id: String(t.id), name: t.name }));
