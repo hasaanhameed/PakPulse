@@ -29,11 +29,12 @@ flowchart TB
     UI[Dashboard<br/>Next.js] --> API[Backend API<br/>ASP.NET Core]
     API --> COL[Collector jobs<br/>.NET / Hangfire]
     API --> DB[(PostgreSQL + pgvector<br/>Supabase)]
-    API --> NLP[NLP service<br/>Python / FastAPI]
+    API --> NLP[NLP steps in the backend<br/>clean, label, embed, narratives]
     COL --> DB
     NLP --> DB
     COL --> SRC[Scraping services<br/>Apify, twitterapi.io, Threads API]
-    NLP --> LLM[LLM API<br/>labels & briefs]
+    NLP --> LLM[LLM API, Groq<br/>labels, narrative names, briefs]
+    NLP --> EMB[Embedding model<br/>local, open source]
 ```
 
 ## Components
@@ -44,11 +45,11 @@ flowchart TB
 | **Backend API** | ASP.NET Core + Entity Framework Core | The single front door for the dashboard. Manages topics, serves results, and triggers collection and analysis runs. | See [Backend guide](../app/backend/CLAUDE.md). |
 | **Collector jobs** | Inside the .NET backend. Hangfire for scheduling (the prototype can use a "Collect now" button) | Call the scraping services and the Threads API, save raw results, and normalise every platform into one common post format. | One `ISourceCollector` per source. |
 | **Database** | PostgreSQL + pgvector, hosted on Supabase for the prototype ([D-020](DECISIONS.md#d-020-host-the-prototype-database-on-supabase)) | Topics, raw posts, cleaned posts, labels, embeddings, narratives and briefs. | The single store ([D-011](DECISIONS.md#d-011-single-postgresql-database-with-pgvector)). Details: [Database](DATABASE.md). |
-| **NLP service** | Python + FastAPI (**proposed**, [D-010](DECISIONS.md#d-010-add-a-python-nlp-service)) | Clean text and detect language. Send posts to the LLM in batches for mood, stance and sarcasm. Compute embeddings, group posts into narratives with BERTopic, and draft the daily brief. | Called by the backend over HTTP. Repo location **TBD**. |
+| **NLP steps** | Inside the .NET backend ([D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model); the Python service of [D-010](DECISIONS.md#d-010-add-a-python-nlp-service) is not used for the prototype) | Clean text and detect language. Send posts to the LLM in batches for mood, stance and sarcasm. Compute embeddings with a local open-source model, group posts into narratives with k-means, and draft the daily brief. | Part of the backend. |
 | **LLM API** | External: Groq, free plan ([D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)) | Labelling (`gpt-oss-20b`) and brief writing (`gpt-oss-120b`). | [D-012](DECISIONS.md#d-012-two-tier-llm-via-api) |
 | **Scraping services** | External: Apify / twitterapi.io (X, Instagram), Meta Threads API | Source data. | [D-001](DECISIONS.md#d-001-do-not-build-our-own-scrapers) to [D-004](DECISIONS.md#d-004-do-not-use-the-official-x-api-for-now) |
 
-> If D-010 is rejected in favour of the .NET-only option, the NLP responsibilities move into the backend and the NLP service box disappears from the diagram.
+> The NLP work was first planned as a separate Python service (D-010). For the prototype it all runs in the .NET backend ([D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)).
 
 ## Data sources
 

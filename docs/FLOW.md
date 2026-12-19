@@ -20,11 +20,11 @@
 
 1. The analyst creates a topic in the dashboard, and the API saves it.
 2. "Collect": the collector pulls posts and stores them raw, then cleaned.
-3. The API asks the NLP service to analyse new posts. Labels and embeddings are saved.
-4. The NLP service groups posts into narratives and drafts the brief.
+3. The backend labels new posts with the LLM and stores an embedding for each.
+4. The backend groups posts into narratives and drafts the brief.
 5. The dashboard reads everything from the API and displays it.
 
-> The NLP service is **proposed** ([D-010](DECISIONS.md#d-010-add-a-python-nlp-service)). If the .NET-only option is chosen, the backend does steps 3–4 itself.
+> Steps 3–4 run inside the .NET backend ([D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)), not in the Python service first proposed in [D-010](DECISIONS.md#d-010-add-a-python-nlp-service).
 
 ```mermaid
 sequenceDiagram
@@ -34,7 +34,7 @@ sequenceDiagram
     participant COL as Collector jobs
     participant SRC as Scraping services / Threads API
     participant DB as PostgreSQL + pgvector
-    participant NLP as NLP service (proposed)
+    participant NLP as NLP steps (in the backend)
     participant LLM as LLM API
 
     Analyst->>UI: Create topic (keywords + key accounts)

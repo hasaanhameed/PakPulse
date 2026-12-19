@@ -37,8 +37,8 @@ PakPulse does aggregate analysis only. It does not profile individuals.
 | Dashboard | Next.js |
 | Backend API + collectors | ASP.NET Core, Entity Framework Core, Hangfire |
 | Database | PostgreSQL + pgvector (Supabase for the prototype) |
-| NLP service (proposed) | Python + FastAPI (BERTopic, multilingual models) |
-| AI | External LLM API (provider TBD) |
+| NLP steps | Inside the .NET backend: ONNX Runtime with the open-source multilingual-e5-small model, ML.NET k-means |
+| AI | Groq LLM API (gpt-oss-20b for labels, gpt-oss-120b for narrative names and briefs) |
 | Data sources | Apify / twitterapi.io, Meta Threads API |
 | Local run | Docker Compose |
 
@@ -54,7 +54,7 @@ The plan is provisional until the course issues its project requirements. Detail
 
 ## Architecture at a glance
 
-The dashboard talks to the backend API. The backend runs the collectors, stores everything in PostgreSQL, and asks the NLP service to label posts, group narratives and write the brief. Full details are in [Architecture](docs/ARCHITECTURE.md), and the reasons for each choice are in [Decisions](docs/DECISIONS.md).
+The dashboard talks to the backend API. The backend runs the collectors, stores everything in PostgreSQL, and runs the NLP steps itself: it labels posts with the LLM, groups them into narratives and writes the brief. Full details are in [Architecture](docs/ARCHITECTURE.md), and the reasons for each choice are in [Decisions](docs/DECISIONS.md).
 
 ## Getting started
 

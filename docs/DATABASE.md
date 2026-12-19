@@ -93,7 +93,7 @@ Reposts are not stored as posts; they count towards the original's `reposts` ([D
 |---|---|
 | `post_labels` | Sentiment, emotion, stance and sarcasm for each post, each with a confidence score from 0 to 1 ([D-013](DECISIONS.md#d-013-confidence-score-on-every-label)). A human correction adds a new label and keeps the AI one, so pairs of the two become the test set. Only one label per post is "current". |
 | `review_items` | The human review queue for low-confidence labels |
-| `post_embeddings` | One "meaning" vector per post, for grouping posts into narratives. Its size is set once the embedding provider is chosen. |
+| `post_embeddings` | One "meaning" vector per post, for grouping posts into narratives: 384 numbers from `intfloat/multilingual-e5-small` ([D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)). The column has no fixed size, so a different model needs no schema change, only new embeddings. |
 
 ### E. Insights
 

@@ -10,15 +10,25 @@
 
 **Phase:** Prototype / proof of concept (last updated 2026-12-09)
 
-Research is complete and the architecture is proposed. **A first version of the dashboard exists, running on mock data** ([Frontend design](../app/frontend/DESIGN.md#mock-data)). **The database is set up on Supabase** (16 tables; see [Database](DATABASE.md)). **The backend has its Core, Infrastructure and Api layers and connects to Supabase** ([Backend guide](../app/backend/CLAUDE.md#project-layout)). **Collection and cleaning run on 500 mock tweets** (the Apify X actors were down when tested). **LLM labelling runs on Groq** ([D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)). There are no narratives or briefs yet, and the dashboard is not yet connected to the backend.
+Research is complete and the architecture is proposed. **A first version of the dashboard exists, running on mock data** ([Frontend design](../app/frontend/DESIGN.md#mock-data)). **The database is set up on Supabase** (16 tables; see [Database](DATABASE.md)). **The backend has its Core, Infrastructure and Api layers and connects to Supabase** ([Backend guide](../app/backend/CLAUDE.md#project-layout)). **Collection and cleaning run on 500 mock tweets** (the Apify X actors were down when tested). **LLM labelling runs on Groq** ([D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)). **Narratives are built in the backend** with a local open-source embedding model. There is no brief yet, and the dashboard is not yet connected to the backend.
 
-**Next up:** embeddings and narrative grouping on the 455 labelled mock posts (depends on open question 1, D-010), then the daily brief. The real X collector follows once an Apify actor works.
+**Next up:** the daily brief, then connecting the dashboard to the API. The real X collector follows once an Apify actor works.
 
 PakPulse is also the team's **Design and Analysis of Algorithms course project** (presentations in the last weeks of the semester). The plan is in [DAA course project](#daa-course-project).
 
 ## Update log
 
 Newest first. One entry per round of work: what changed and where to read about it.
+
+### 2026-12-19: Embeddings and narratives (Hasaan)
+
+- **What:** narratives built in the .NET backend ([D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)). `E5Embedder` runs the open-source `intfloat/multilingual-e5-small` model locally with ONNX Runtime; `PostEmbedder` stores a vector per clean post; `NarrativeBuilder` groups them with ML.NET k-means and names each group with `gpt-oss-120b` on Groq. Endpoints: `POST /topics/{id}/embed`, `POST /topics/{id}/narratives`, `GET /topics/{id}/narratives`. New packages: Microsoft.ML.OnnxRuntime, Microsoft.ML.Tokenizers, Microsoft.ML.
+- **Model files:** downloaded once (475 MB) into `~/.pakpulse/models/multilingual-e5-small/`, outside the repo; SHA-256 checked against Hugging Face. Rohail needs to download them too ([Backend guide](../app/backend/CLAUDE.md#secrets-and-connection)).
+- **Found:** raw embeddings grouped posts by language: an English and a Roman Urdu post about the same rescue were less alike than two Roman Urdu posts on different subjects. Taking each language's average out of the vectors fixed it: narrative purity went from about 50% to about 90%.
+- **Result on the mock topic:** 11 narratives (the silhouette score chose 11 of 6–14), 93% of posts in the right narrative, every narrative mixing all languages. 455 posts embedded in 6 seconds; narratives built and named in about 15 seconds. The same posts give the same narratives every run.
+- **Growth:** only full collection rounds count (test rounds are samples), so with one full round the mock narratives show no growth yet.
+- **Caveat:** the mock tweets reuse sentences, which flatters these scores. Re-check on real posts.
+- **Next:** the daily brief (`gpt-oss-120b`), then connect the dashboard to the API.
 
 ### 2026-12-19: LLM labelling with Groq (Hasaan)
 
@@ -142,7 +152,7 @@ Newest first. One entry per round of work: what changed and where to read about 
 - [ ] 5. Collectors (X first, then Instagram, then Threads), each tested on 100 posts. *In progress: collection pipeline built and running on 500 mock tweets (2026-12-19); the real X collector waits on a working Apify actor.*
 - [x] 6. Cleaning + language tagging (2026-12-19, on mock data; [D-024](DECISIONS.md#d-024-cleaning-rules-and-language-tagging-in-the-backend)).
 - [x] 7. LLM labelling (mood, stance, sarcasm + confidence) (2026-12-19, on mock data; [D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)).
-- [ ] 8. Embeddings + narrative grouping.
+- [x] 8. Embeddings + narrative grouping (2026-12-19, on mock data; [D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)).
 - [ ] 9. Daily brief generation.
 - [ ] 10. Dashboard screens ([Frontend design](../app/frontend/DESIGN.md)). *In progress: all screens built on mock data (2026-10-19) and redesigned (2026-10-22, [D-022](DECISIONS.md#d-022-dashboard-look-the-forest-frame)); still to connect to the backend API.*
 - [ ] 11. Run 2–3 collection rounds (~6,000 posts) and save them.
@@ -188,7 +198,7 @@ Budget tips:
 
 | # | Question | Status |
 |---|---|---|
-| 1 | **Python NLP service ([D-010](DECISIONS.md#d-010-add-a-python-nlp-service))**: accept it or go .NET-only? If accepted, where does it live in the repo? | Open (D-010 stays Proposed) |
+| 1 | **Python NLP service ([D-010](DECISIONS.md#d-010-add-a-python-nlp-service))**: accept it or go .NET-only? If accepted, where does it live in the repo? | Resolved 2026-12-19: .NET only for the prototype ([D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)) |
 | 2 | **Demo topic** (a recent naval exercise or geopolitical event). | Open |
 | 3 | **LLM provider and models** for labelling and briefs ([D-012](DECISIONS.md#d-012-two-tier-llm-via-api)). | Resolved 2026-12-19: Groq, `gpt-oss-20b` for labels, `gpt-oss-120b` for the brief ([D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)) |
 | 4 | **Versions.** | Resolved: .NET 10 ([Phase 1 plan](PHASE1_DATABASE_PLAN.md)); Next.js App Router and Node 20.9+ ([D-019](DECISIONS.md#d-019-frontend-stack-app-router-css-modules-recharts)) |

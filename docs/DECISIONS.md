@@ -26,7 +26,7 @@
 | [D-007](#d-007-collect-smart) | Collect smart | Accepted |
 | [D-008](#d-008-backend-framework-is-aspnet-core) | Backend framework is ASP.NET Core | Accepted |
 | [D-009](#d-009-frontend-framework-is-nextjs) | Frontend framework is Next.js | Accepted |
-| [D-010](#d-010-add-a-python-nlp-service) | Add a Python NLP service | **Proposed** |
+| [D-010](#d-010-add-a-python-nlp-service) | Add a Python NLP service | Superseded by D-026 for the prototype |
 | [D-011](#d-011-single-postgresql-database-with-pgvector) | Single PostgreSQL database with pgvector | Accepted |
 | [D-012](#d-012-two-tier-llm-via-api) | Two-tier LLM via API | Accepted |
 | [D-013](#d-013-confidence-score-on-every-label) | Confidence score on every label | Accepted |
@@ -42,6 +42,7 @@
 | [D-023](#d-023-use-course-algorithms-only-where-they-fit-naturally) | Use course algorithms only where they fit naturally | Accepted |
 | [D-024](#d-024-cleaning-rules-and-language-tagging-in-the-backend) | Cleaning rules and language tagging in the backend | Accepted |
 | [D-025](#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend) | Label posts with Groq (gpt-oss-20b) from the backend | Accepted |
+| [D-026](#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model) | Narratives in the backend with a local open-source embedding model | Accepted |
 
 ---
 
@@ -123,7 +124,7 @@
 
 ### D-010 Add a Python NLP service
 
-- **Date:** 2026-10-14 · **Status:** **Proposed** — awaiting the team's confirmation
+- **Date:** 2026-10-14 · **Status:** Superseded by [D-026](#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model) for the prototype (2026-12-19): every NLP step runs in the .NET backend. Can be revisited if the .NET results fall short.
 - **Context:** Key NLP tooling, such as BERTopic topic clustering and multilingual/Roman Urdu models like fine-tuned XLM-R, exists mainly in Python.
 - **Decision (proposed):** Add a small Python service (FastAPI) alongside the .NET backend. The backend calls it over HTTP.
 - **Consequences:** Stronger narrative grouping and access to multilingual models, at the cost of a second language and one more service to run. **Where it lives in the repo is TBD.** No folder exists for it yet, and none will be created without approval.
@@ -254,6 +255,20 @@
 - **Consequences:** No cost on the free plan; list prices are $0.17 / $0.36 per million input / output tokens, so 455 posts would cost about $0.02. On the mock data: stance 97% correct, 54 of 56 sarcastic posts caught. The free plan's daily limits cap one day at roughly 2,000 posts, which is enough for the prototype. Groq's strict mode can still reject an answer that breaks the schema; the client asks again. Labelling runs in .NET, which is the ".NET-only" side of [D-010](#d-010-add-a-python-nlp-service) for this step; D-010 stays Proposed for embeddings and narratives. Changing provider is one new `ILlmClient` class.
 - **Alternatives considered:** `openai/gpt-oss-120b` for labels (twice the price; 20b was already accurate on the test), `qwen/qwen3.8-27b` (preview only, much dearer output), a paid Claude or OpenAI key (not needed while the free plan is enough).
 - **See also:** [Progress](PROGRESS.md) · [Backend guide](../app/backend/CLAUDE.md#api-endpoints)
+
+### D-026 Narratives in the backend with a local open-source embedding model
+
+- **Date:** 2026-12-19 · **Status:** Accepted (Hasaan chose the local open-source model)
+- **Context:** Narratives need embeddings. Groq has no embedding models, and [D-010](#d-010-add-a-python-nlp-service) (a Python service with BERTopic) was still Proposed. The team wanted to move fast with no new paid service.
+- **Decision:** Build narratives in the .NET backend:
+  - **Embeddings:** the open-source `intfloat/multilingual-e5-small` model (384 numbers per post), run on the laptop with ONNX Runtime. The model files (`model.onnx`, 470 MB, and `sentencepiece.bpe.model`) are downloaded once from Hugging Face into `~/.pakpulse/models/multilingual-e5-small/`, outside the repo.
+  - **Language centring:** each language's average vector is taken out before grouping. Without it, posts grouped by language instead of meaning (purity about 50%).
+  - **Grouping:** k-means from ML.NET for 6 to 14 groups, keeping the number with the best silhouette score (sampled). Groups under 8 posts are not shown.
+  - **Naming:** `openai/gpt-oss-120b` on Groq names each group from its most typical posts. Each narrative's example posts are its most engaged, picked with the DAA top-K heap.
+  - **Growth:** share of posts in the latest vs the previous full collection round; test rounds are left out.
+- **Consequences:** No cost, no second service, and all steps in one language. On the mock data: 93% of posts in the right narrative (answer key from the mock generator), with every narrative mixing English, Urdu and Roman Urdu posts; 455 posts embedded in 6 seconds. The mock tweets reuse sentences, so real data will score lower and must be re-checked. Each developer downloads the model once. D-010 is superseded for the prototype.
+- **Alternatives considered:** the Python service with BERTopic (D-010; more setup); an embeddings API (paid, and Groq has none); having the LLM group the posts (limited by the free plan's tokens per minute); average-linkage grouping (98% on the mock data but too slow for ~6,000 posts without a library); the larger `bge-m3` model (2 GB, kept as a fallback).
+- **See also:** [Architecture → Components](ARCHITECTURE.md#components) · [Progress](PROGRESS.md)
 
 ---
 
