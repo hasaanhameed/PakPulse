@@ -114,38 +114,37 @@ export function PipelineProgress({ pipeline }: { pipeline: NonNullable<Topic["pi
         <span style={{ width: `${Math.round(share * 100)}%` }} data-active={pipeline.state === "running" || undefined} />
       </div>
 
-      {pipeline.state === "queued" ? (
+      {pipeline.state === "queued" && (
         <p className={styles.note}>Another topic is being collected first. This one starts automatically after it.</p>
-      ) : (
-        <ol className={styles.timeline}>
-          {STEPS.map((step, i) => {
-            const state = states[i];
-            const failedRun = runs.find((r) => step.stages.includes(r.stage) && r.status === "failed");
-            const status =
-              state === "done"
-                ? "Done"
-                : state === "failed"
-                  ? explain(failedRun?.error ?? null)
-                  : state === "current"
-                    ? i === 2 && label?.itemsIn
-                      ? `In progress: ${formatNumber(label.itemsOut ?? 0)} of ${formatNumber(label.itemsIn)} posts read`
-                      : `In progress. ${step.detail}`
-                    : "Waiting";
-            return (
-              // data-line: the line below this circle is highlighted once this step is done
-              <li key={step.title} className={styles.event} data-state={state} data-line={state === "done" || undefined}>
-                <span className={styles.dot} aria-hidden="true">
-                  {state === "done" ? "✓" : state === "failed" ? "!" : null}
-                </span>
-                <div className={styles.text}>
-                  <span className={styles.stepTitle}>{step.title}</span>
-                  <span className={styles.status}>{status}</span>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
       )}
+      <ol className={styles.timeline}>
+        {STEPS.map((step, i) => {
+          const state = states[i];
+          const failedRun = runs.find((r) => step.stages.includes(r.stage) && r.status === "failed");
+          const status =
+            state === "done"
+              ? "Done"
+              : state === "failed"
+                ? explain(failedRun?.error ?? null)
+                : state === "current"
+                  ? i === 2 && label?.itemsIn
+                    ? `In progress: ${formatNumber(label.itemsOut ?? 0)} of ${formatNumber(label.itemsIn)} posts read`
+                    : `In progress. ${step.detail}`
+                  : "Waiting";
+          return (
+            // data-line: the line below this circle is highlighted once this step is done
+            <li key={step.title} className={styles.event} data-state={state} data-line={state === "done" || undefined}>
+              <span className={styles.dot} aria-hidden="true">
+                {state === "done" ? "✓" : state === "failed" ? "!" : null}
+              </span>
+              <div className={styles.text}>
+                <span className={styles.stepTitle}>{step.title}</span>
+                <span className={styles.status}>{status}</span>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }
