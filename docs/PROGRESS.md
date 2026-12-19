@@ -20,6 +20,14 @@ PakPulse is also the team's **Design and Analysis of Algorithms course project**
 
 Newest first. One entry per round of work: what changed and where to read about it.
 
+### 2026-12-19: First real data on the dashboard (Hasaan)
+
+- **Result:** four of the five topics have real posts, narratives and a brief: Navy 63 posts (5 narratives), Army & ISPR 88 (5), IMF 93 (6), Petrol prices 24 (2). Lahore smog has 11 on-topic posts, too few for narratives yet (X returned almost nothing for its keywords twice).
+- **Found in lance_api's output:** about half the English search results came back as empty shells (an id and a link, no text or date); Urdu and Roman Urdu searches didn't. Looking a tweet up by its link fills it in, so the collector now does that after every search. Lookups have a free-plan per-minute limit (`FREE_USER_MINUTE_LIMIT`): they go in batches of 20 and retry after a minute. A search that finds nothing writes a blank row with an empty tweet id; both parsers now skip those (4 such blank posts were deleted).
+- **Pipeline:** "Collect now" has a second mode, fill in and process (`POST /topics/{id}/pipeline?collect=false`), which fills in posts collected without text and then runs cleaning, labelling, narratives and the brief, shown on the timeline like a normal run. `POST /topics/{id}/refill` does the fill-in step alone. Narratives now adapt to small topics (fewer groups; at least 16 posts), and narratives and the brief record why they couldn't run. A run that stopped part-way shows where on the timeline.
+- **Cost today:** Apify ≈ $0.10 in total so far (tests, failed xquik runs and real collection), all from the free credit. Groq labelling stayed within the free plan.
+- **Next:** more rounds for every topic (especially Lahore smog), review the real narratives and labels, and decide the review threshold (open question 9).
+
 ### 2026-12-19: Switched the X scraper to lance_api (Hasaan)
 
 - **Why:** xquik kept returning nothing (its service busy); twitterapi.io shut down the same day; the reliable `apidojo` actor needs a $19/month Apify plan. Decision: [D-027](DECISIONS.md#d-027-collect-x-posts-with-the-lance_api-apify-actor).
