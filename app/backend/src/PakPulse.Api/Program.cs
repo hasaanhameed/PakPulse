@@ -8,6 +8,7 @@ using PakPulse.Infrastructure;
 using PakPulse.Infrastructure.Briefs;
 using PakPulse.Infrastructure.Cleaning;
 using PakPulse.Infrastructure.Collection;
+using PakPulse.Infrastructure.Dashboard;
 using PakPulse.Infrastructure.Data;
 using PakPulse.Infrastructure.Embeddings;
 using PakPulse.Infrastructure.Narratives;
@@ -168,6 +169,12 @@ app.MapGet("/topics/{topicId:long}/brief", async (long topicId, PakPulseDbContex
         .ToListAsync();
     return Results.Ok(new { brief.Id, brief.BriefDate, brief.Model, brief.CreatedAt, Sections = BriefFormat.Parse(brief.ContentMarkdown), Posts = posts });
 });
+
+// ----- Dashboard -----
+
+// Everything the dashboard shows, in its own shapes (app/frontend/src/lib/types.ts). Default: the newest active topic.
+app.MapGet("/dashboard", async (DashboardReader reader, long? topicId) =>
+    await reader.ReadAsync(topicId) is { } view ? Results.Ok(view) : Results.NotFound("No topic yet."));
 
 app.Run();
 
