@@ -2,17 +2,29 @@
 
 > **Purpose:** Tracks the current status, milestones, budget, open questions and next steps.
 
-**Related docs:** [Architecture](ARCHITECTURE.md) · [Decisions](DECISIONS.md) · [Flow](FLOW.md) · [Backend guide](../app/backend/CLAUDE.md) · [Frontend design](../app/frontend/DESIGN.md) · [Root guide](../CLAUDE.md) · [README](../README.md)
+**Related docs:** [Architecture](ARCHITECTURE.md) · [Decisions](DECISIONS.md) · [Flow](FLOW.md) · [Notes](NOTES.md) · [Backend guide](../app/backend/CLAUDE.md) · [Frontend design](../app/frontend/DESIGN.md) · [Root guide](../CLAUDE.md) · [README](../README.md)
 
 ---
 
 ## Current status
 
-**Phase:** Prototype / proof of concept (last updated 2026-12-09)
+**Phase:** Prototype / proof of concept (last updated 2026-12-20)
 
-Research is complete and the architecture is proposed. **The dashboard shows the backend's data** ([Frontend design](../app/frontend/DESIGN.md#data)). **The database is set up on Supabase** (16 tables; see [Database](DATABASE.md)). **The backend has its Core, Infrastructure and Api layers and connects to Supabase** ([Backend guide](../app/backend/CLAUDE.md#project-layout)). **Real X posts are collected through Apify** for five demo topics (the actor is often busy). **LLM labelling runs on Groq** ([D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)). **Narratives are built in the backend** with a local open-source embedding model. **The daily brief is written by the backend.**
+**Picking this up? Start with [Notes → Start here](NOTES.md#start-here-rohail-2026-12-20):** how to run it, what we found, and what to watch out for.
 
-**Next up:** finish the first round of real posts for the five topics (xquik is often busy), label them over the next days within Groq's free allowance, then more rounds. The real X collector follows once an Apify actor works.
+The pipeline works **end to end on real X posts**: collect (Apify, `lance_api` actor) → clean → label (Groq) → embed (local model) → narratives → brief → dashboard. Everything runs in the .NET backend; the dashboard reads it through `GET /dashboard`, saves through the API, and shows each collection run as a step timeline.
+
+| Topic | Posts | Narratives | Brief |
+|---|---|---|---|
+| Pakistan Navy & maritime security | 63 | 5 | yes |
+| Pakistan Army & ISPR | 88 | 5 | yes |
+| IMF programme & the economy | 93 | 6 | yes |
+| Petrol prices | 24 | 2 | yes |
+| Lahore smog | 11 | 0 (too few posts) | no |
+
+Figures from 2026-12-19, one round per topic. Spend so far: Apify ≈ $0.22 of the free $5/month; Groq $0 (free plan).
+
+**Next up:** more collection rounds for every topic (growth trends need at least two full rounds; Lahore smog needs posts), reading the real narratives and labels for quality, and the review threshold (open question 9). Then the DAA benchmarks on the saved rounds.
 
 PakPulse is also the team's **Design and Analysis of Algorithms course project** (presentations in the last weeks of the semester). The plan is in [DAA course project](#daa-course-project).
 
@@ -209,20 +221,21 @@ Newest first. One entry per round of work: what changed and where to read about 
 - [x] Prototype scope: one topic, ~6,000 posts, 2–3 collection rounds, local run.
 - [x] Proposed architecture ([Architecture](ARCHITECTURE.md)).
 - [x] Database created on Supabase: schema `pakpulse`, 16 tables, RLS on (2026-10-20; [Database](DATABASE.md)).
+- [x] Backend layers, collection, cleaning, labelling, narratives, brief and dashboard connection (2026-11 to 2026-12-19; see the update log).
 
 ## Prototype milestones
 
-- [ ] 1. Confirm the [open questions](#open-questions).
-- [ ] 2. Choose the demo topic, ~10 keywords (English / Urdu / Roman Urdu) and key accounts.
-- [ ] 3. Set up accounts and spending caps (Apify / twitterapi.io, Threads API app, LLM provider).
-- [ ] 4. Repo scaffolding: database *done (Supabase, 2026-10-20)*; backend Core layer *done (2026-11-11)*, Infrastructure *done (2026-11-16)*, Api with database health check *done (2026-11-16)*; NLP service depends on [D-010](DECISIONS.md#d-010-add-a-python-nlp-service).
-- [ ] 5. Collectors (X first, then Instagram, then Threads), each tested on 100 posts. *In progress: collection pipeline built and running on 500 mock tweets (2026-12-19); the real X collector waits on a working Apify actor.*
-- [x] 6. Cleaning + language tagging (2026-12-19, on mock data; [D-024](DECISIONS.md#d-024-cleaning-rules-and-language-tagging-in-the-backend)).
-- [x] 7. LLM labelling (mood, stance, sarcasm + confidence) (2026-12-19, on mock data; [D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)).
-- [x] 8. Embeddings + narrative grouping (2026-12-19, on mock data; [D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)).
-- [x] 9. Daily brief generation (2026-12-19, on mock data).
-- [ ] 10. Dashboard screens ([Frontend design](../app/frontend/DESIGN.md)). *In progress: all screens built on mock data (2026-10-19) and redesigned (2026-10-22, [D-022](DECISIONS.md#d-022-dashboard-look-the-forest-frame)); connected to the backend API and saving through it on 2026-12-19.*
-- [ ] 11. Run 2–3 collection rounds (~6,000 posts) and save them.
+- [ ] 1. Confirm the [open questions](#open-questions). *Most resolved; 7, 9, 13, 14 and 16 still open.*
+- [x] 2. Choose the demo topic, ~10 keywords (English / Urdu / Roman Urdu) and key accounts. *Five topics with 10 keywords each (2026-12-19); no key accounts yet.*
+- [ ] 3. Set up accounts and spending caps (Apify / twitterapi.io, Threads API app, LLM provider). *Apify (free plan, $5/month, hard cap per run) and Groq (free plan) done 2026-12-19; Threads app not started; twitterapi.io shut down.*
+- [ ] 4. Repo scaffolding: database *done (Supabase, 2026-10-20)*; backend Core layer *done (2026-11-11)*, Infrastructure *done (2026-11-16)*, Api with database health check *done (2026-11-16)*; no separate NLP service ([D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)).
+- [ ] 5. Collectors (X first, then Instagram, then Threads), each tested on 100 posts. *X done on real data (2026-12-19, [D-027](DECISIONS.md#d-027-collect-x-posts-with-the-lance_api-apify-actor)); Instagram and Threads not started.*
+- [x] 6. Cleaning + language tagging (2026-12-19, first on mock data, now on real posts; [D-024](DECISIONS.md#d-024-cleaning-rules-and-language-tagging-in-the-backend)).
+- [x] 7. LLM labelling (mood, stance, sarcasm + confidence) (2026-12-19, first on mock data, now on real posts; [D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)).
+- [x] 8. Embeddings + narrative grouping (2026-12-19, first on mock data, now on real posts; [D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)).
+- [x] 9. Daily brief generation (2026-12-19, first on mock data, now on real posts).
+- [x] 10. Dashboard screens ([Frontend design](../app/frontend/DESIGN.md)). *Built on mock data (2026-10-19), redesigned (2026-10-22, [D-022](DECISIONS.md#d-022-dashboard-look-the-forest-frame)), connected to the backend with saving, a topic picker and the collection timeline (2026-12-19).*
+- [ ] 11. Run 2–3 collection rounds (~6,000 posts) and save them. *Round 1 done for five topics (≈ 280 posts kept after cleaning); more rounds next.*
 - [ ] 12. Demo rehearsal using saved data only.
 
 ## DAA course project
@@ -234,8 +247,8 @@ The algorithms and how they are analysed: [Architecture → Algorithms](ARCHITEC
 - [ ] Decide where the algorithm code and benchmarks live (open question 13). *Code: `PakPulse.Core/Algorithms/` (2026-12-19). Benchmarks: still open.*
 - [x] String matching: naïve, KMP and Rabin-Karp, with keyword matching and copy-paste detection (code 2026-12-19; used in the cleaning step since 2026-12-19).
 - [x] Greedy bin packing: First Fit and First Fit Decreasing for LLM batches (code 2026-12-19; used for labelling batches since 2026-12-19).
-- [x] Top-K with a min-heap (code 2026-12-19).
-- [ ] Benchmarks on post data at increasing sizes (mock data until the collection rounds are saved).
+- [x] Top-K with a min-heap (code 2026-12-19; used for narrative example posts and brief evidence since 2026-12-19).
+- [ ] Benchmarks on post data at increasing sizes (real collection rounds are now saved; mock data was removed).
 - [ ] Written analysis per algorithm: fit, complexity, correctness, measured results.
 - [ ] Presentation. Date **TBD — to confirm with the team**.
 
@@ -247,12 +260,12 @@ Prototype budget: **Rs 2,000 (one-off)**. All figures are in Pakistani Rupees at
 
 | Item | Estimated | Actual |
 |---|---|---|
-| X data (~5,000 tweets) | Rs 200–550 | ≈ Rs 6 so far (actor tests, ≈ $0.02 from Apify's free credit) |
+| X data (~5,000 tweets) | Rs 200–550 | ≈ Rs 62 so far (≈ $0.22 of Apify's free $5 credit: tests, failed xquik runs, round 1) |
 | Instagram data (~500–1,000 posts) | Rs 400–750 | |
 | Threads | Free (official API); fallback ~Rs 250–650 | |
-| AI analysis | Rs 300–800 | Rs 0 so far (Groq free plan; labelling 455 posts would be ≈ Rs 6 at list price) |
+| AI analysis | Rs 300–800 | Rs 0 so far (Groq free plan, ≈ 1,400 posts a day; ≈ $0.08 at list price so far) |
 | Hosting | Rs 0 (local app + Supabase free plan) | Rs 0 |
-| **Total** | **~Rs 1,000–2,000** | |
+| **Total** | **~Rs 1,000–2,000** | **Rs 0 paid** (all within free plans) |
 
 Budget tips:
 - Test on 100 posts first.
@@ -268,16 +281,16 @@ Budget tips:
 | 1 | **Python NLP service ([D-010](DECISIONS.md#d-010-add-a-python-nlp-service))**: accept it or go .NET-only? If accepted, where does it live in the repo? | Resolved 2026-12-19: .NET only for the prototype ([D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)) |
 | 2 | **Demo topic** (a recent naval exercise or geopolitical event). | Resolved 2026-12-19: five topics (Navy, Army & ISPR, IMF, Petrol prices, Lahore smog) |
 | 3 | **LLM provider and models** for labelling and briefs ([D-012](DECISIONS.md#d-012-two-tier-llm-via-api)). | Resolved 2026-12-19: Groq, `gpt-oss-20b` for labels, `gpt-oss-120b` for the brief ([D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)) |
-| 4 | **Versions.** | Resolved: .NET 10 ([Phase 1 plan](PHASE1_DATABASE_PLAN.md)); Next.js App Router and Node 20.9+ ([D-019](DECISIONS.md#d-019-frontend-stack-app-router-css-modules-recharts)) |
+| 4 | **Versions.** | Resolved: .NET 10; Next.js 16.5.3 App Router and Node 20.9+ ([D-019](DECISIONS.md#d-019-frontend-stack-app-router-css-modules-recharts)) |
 | 5 | **Frontend styling.** | Resolved: CSS Modules, no component library ([D-019](DECISIONS.md#d-019-frontend-stack-app-router-css-modules-recharts)); logo chosen 2026-10-20; look and feel 2026-10-22 ([D-022](DECISIONS.md#d-022-dashboard-look-the-forest-frame)) |
 | 6 | **X scraping provider:** Apify or twitterapi.io ([D-002](DECISIONS.md#d-002-use-ready-made-scraping-services-for-x-and-instagram)). | Resolved 2026-12-19: Apify with the `lance_api/x-tweet-scraper-api` actor ([D-027](DECISIONS.md#d-027-collect-x-posts-with-the-lance_api-apify-actor)) |
 | 7 | **Auth:** does the prototype need a login, or is it single-user and local? | Open |
 | 8 | **`.gitignore`.** | Resolved 2026-10-20: root `.gitignore` added (app/frontend keeps its own) |
-| 9 | **Review-queue confidence threshold** ([Flow → Human review loop](FLOW.md#human-review-loop)). | Open. Placeholder 0.6 in `appsettings.json` sends only 2 of 455 mock posts to review; a higher value, or a random sample, may be needed to build the test set |
-| 10 | **API endpoints.** | Open (to define at build time). Database schema and common post format resolved 2026-10-20: [Database](DATABASE.md) |
+| 9 | **Review-queue confidence threshold** ([Flow → Human review loop](FLOW.md#human-review-loop)). | Open. Placeholder 0.6 in `appsettings.json` sends almost nothing to review (2 of 455 test posts; similar on real posts). A higher value, or a random sample, is needed to build the test set |
+| 10 | **API endpoints.** | Resolved for the prototype (2026-12-19): listed in the [Backend guide](../app/backend/CLAUDE.md#api-endpoints); the dashboard uses `GET /dashboard` plus the save endpoints |
 | 11 | **Brief format:** keep it as plain text, or store it as structured sections with links per claim, as the dashboard shows it? | Resolved 2026-12-19: sections of numbered claims with post citations, stored as Markdown (`[cites: …]` after each claim) and returned as JSON by `GET /topics/{id}/brief` |
 | 12 | **Roman Urdu code:** the dashboard uses `ru`, the database uses `roman_ur` (`ru` is the standard code for Russian). Suggested: change the dashboard to `roman_ur`. | Resolved 2026-12-19: the dashboard uses `roman_ur` (and `mixed`, `other`) |
-| 13 | **DAA algorithm code:** where does it live (a .NET class library in the backend, or the proposed Python NLP service, which depends on open question 1), and where do the benchmarks run? | Partly resolved 2026-12-19: code in `PakPulse.Core/Algorithms/`. Benchmarks: open |
+| 13 | **DAA algorithm code:** where does it live (a .NET class library in the backend, or the proposed Python NLP service, which depends on open question 1), and where do the benchmarks run? | Partly resolved 2026-12-19: code in `PakPulse.Core/Algorithms/`, used in the pipeline. Where the benchmarks run: open |
 | 14 | **DAA submission:** what can be shown and submitted to the course? Docs stay client-generic; check that the presentation and any submitted code do too, and that raw scraped data is never shared. | Open |
 | 15 | **LLM request size limit** for bin packing: depends on the provider and model chosen in open question 3. | Resolved 2026-12-19: about 1,500 tokens of post text and at most 20 posts per request, to stay under the free plan's 8,000 tokens a minute |
 | 16 | **DAA project requirements document:** not issued yet. Once it is, check the plan against it (number of algorithms, report format, deadlines, presentation) and update the docs. | Open |
@@ -291,6 +304,8 @@ Budget tips:
 See [Architecture → Risks and constraints](ARCHITECTURE.md#risks-and-constraints) for the full list. The ones to watch most closely:
 
 - Legal view on scraping services; UK GDPR / DPIA.
+- Scraper reliability: X scrapers on Apify fail or return empty results at busy times ([Notes](NOTES.md#collecting-x-posts)); the paid fallbacks are Apify's $19/month plan (`apidojo`) or the official X API.
+- Groq free-plan limits (~1,400 labelled posts a day).
 - Roman Urdu and sarcasm accuracy.
 - Threads API app review delay.
 - Price changes and exchange-rate movement.

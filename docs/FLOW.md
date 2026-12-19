@@ -2,7 +2,7 @@
 
 > **Purpose:** Explains how data moves through PakPulse, from a topic definition to the dashboard and daily brief.
 
-**Related docs:** [Architecture](ARCHITECTURE.md) · [Decisions](DECISIONS.md) · [Progress](PROGRESS.md) · [Backend guide](../app/backend/CLAUDE.md) · [Frontend design](../app/frontend/DESIGN.md) · [Root guide](../CLAUDE.md)
+**Related docs:** [Architecture](ARCHITECTURE.md) · [Decisions](DECISIONS.md) · [Progress](PROGRESS.md) · [Notes](NOTES.md) · [Backend guide](../app/backend/CLAUDE.md) · [Frontend design](../app/frontend/DESIGN.md) · [Root guide](../CLAUDE.md)
 
 ---
 
@@ -65,28 +65,30 @@ sequenceDiagram
 
 | Aspect | Prototype (now) | Future |
 |---|---|---|
-| Collection trigger | Manual **"Collect now"** button | **Hangfire** schedule |
-| Frequency | 2–3 collection rounds over a few days | Hourly |
-| Volume | ~6,000 posts in total, for one topic | ~1,000–5,000 posts/day |
+| Collection trigger | Manual **"Collect now"** button: a background worker runs the whole pipeline, one topic at a time, and the dashboard shows each step | **Hangfire** schedule |
+| Frequency | Several collection rounds over a few days | Hourly |
+| Volume | ~6,000 posts in total, across five demo topics (up to ~190 per topic per round on Apify's free plan) | ~1,000–5,000 posts/day |
 | Demo data | **Collect once, save, and reuse for every demo. Never re-scrape for a demo.** | Live |
 | Alerts | None | SignalR spike alerts |
-| Hosting | Local laptop, Docker Compose | **TBD** (data residency may require Pakistan) |
+| Hosting | Local laptop (database on Supabase) | **TBD** (data residency may require Pakistan) |
 
 ## Human review loop
 
-1. Any label with a confidence score below a threshold goes to the **review queue**. The threshold value is **TBD**.
+1. Any label with a confidence score below a threshold goes to the **review queue**. The threshold is a placeholder 0.6 (`Labelling:ReviewThreshold`) until the team agrees one (open question 9).
 2. An analyst checks the post in the dashboard and confirms or corrects the label.
-3. Corrections are stored with the post.
+3. Confirmations and corrections are saved as a new **human** label; the AI's label is kept beside it.
 4. The corrected posts become the **labelled test set** used to measure accuracy, especially for Roman Urdu and sarcasm ([D-013](DECISIONS.md#d-013-confidence-score-on-every-label), [D-014](DECISIONS.md#d-014-build-a-labelled-domain-dataset)).
 
 ## Failure handling
 
-This is high level only. **Detailed behaviour is TBD.**
+What the prototype does today. Each step records itself, with any error, in `pipeline_runs`, and the dashboard's timeline shows it in plain words. Real cases: [Notes](NOTES.md).
 
 | Situation | Intended behaviour |
 |---|---|
-| Scraping service down or erroring | Stop that source's run, keep data already saved, and report the failure on the dashboard. Other sources continue. Switching provider is a single-class change ([D-015](DECISIONS.md#d-015-common-interface-for-every-data-source)). |
+| Scraping service down or erroring | The round is marked failed with the reason and its cost is still recorded; data already saved is kept; the next topic in the queue continues. Tweets returned without text are looked up again by link. Switching provider is a setting or a single class ([D-015](DECISIONS.md#d-015-common-interface-for-every-data-source), [D-027](DECISIONS.md#d-027-collect-x-posts-with-the-lance_api-apify-actor)). |
 | Quota hit (e.g. Threads ~500 queries / 7 days) | Stop querying that source and use the fallback in [D-003](DECISIONS.md#d-003-use-the-official-threads-api-for-threads) if approved. |
-| Spending cap reached | Stop paid calls immediately. Never raise a cap without approval from Rohail or Hasaan. |
-| LLM returns invalid JSON | Retry the batch. Details TBD. |
+| Spending cap reached | Every Apify run has a hard charge cap (`Apify:MaxChargeUsdPerRun`). Never raise a cap without approval from Rohail or Hasaan. |
+| LLM returns invalid JSON | Groq rejects answers that break the schema; the client asks again. Rate limits: wait and retry; if the daily free allowance is used up, the step stops and the next run picks up unlabelled posts. |
+| Too few posts for narratives | The step fails with "too few posts" (fewer than 16); collect another round. |
+| Backend restarts during a run | The in-memory queue is lost; on startup, steps left running are marked failed. Re-queue with "Collect now" (or `?collect=false` to only fill in and process). |
 | Post already analysed | Skip it ([D-016](DECISIONS.md#d-016-never-analyse-the-same-post-twice)). |

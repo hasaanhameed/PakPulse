@@ -2,7 +2,7 @@
 
 > **Purpose:** Describes what PakPulse is made of, how the parts connect, and the limits it works within.
 
-**Related docs:** [Decisions (the "why")](DECISIONS.md) · [Flow (runtime behaviour)](FLOW.md) · [Progress](PROGRESS.md) · [Backend guide](../app/backend/CLAUDE.md) · [Frontend design](../app/frontend/DESIGN.md) · [Root guide](../CLAUDE.md) · [README](../README.md)
+**Related docs:** [Decisions (the "why")](DECISIONS.md) · [Flow (runtime behaviour)](FLOW.md) · [Progress](PROGRESS.md) · [Notes](NOTES.md) · [Backend guide](../app/backend/CLAUDE.md) · [Frontend design](../app/frontend/DESIGN.md) · [Root guide](../CLAUDE.md) · [README](../README.md)
 
 ---
 
@@ -27,12 +27,12 @@ PakPulse does **aggregate narrative analysis, not profiling of individuals**. Do
 ```mermaid
 flowchart TB
     UI[Dashboard<br/>Next.js] --> API[Backend API<br/>ASP.NET Core]
-    API --> COL[Collector jobs<br/>.NET / Hangfire]
+    API --> COL[Collector jobs<br/>.NET background worker]
     API --> DB[(PostgreSQL + pgvector<br/>Supabase)]
     API --> NLP[NLP steps in the backend<br/>clean, label, embed, narratives]
     COL --> DB
     NLP --> DB
-    COL --> SRC[Scraping services<br/>Apify, twitterapi.io, Threads API]
+    COL --> SRC[Scraping services<br/>Apify lance_api for X; Threads API later]
     NLP --> LLM[LLM API, Groq<br/>labels, narrative names, briefs]
     NLP --> EMB[Embedding model<br/>local, open source]
 ```
@@ -43,11 +43,11 @@ flowchart TB
 |---|---|---|---|
 | **Dashboard** | Next.js, with hand-drawn SVG charts ([D-022](DECISIONS.md#d-022-dashboard-look-the-forest-frame)) | Create topics and keywords. View trend charts, the mood and stance breakdown, top narratives, sample posts and the AI daily brief. Work the human review queue. | Talks **only** to the Backend API. See [Frontend design](../app/frontend/DESIGN.md). |
 | **Backend API** | ASP.NET Core + Entity Framework Core | The single front door for the dashboard. Manages topics, serves results, and triggers collection and analysis runs. | See [Backend guide](../app/backend/CLAUDE.md). |
-| **Collector jobs** | Inside the .NET backend. Hangfire for scheduling (the prototype can use a "Collect now" button) | Call the scraping services and the Threads API, save raw results, and normalise every platform into one common post format. | One `ISourceCollector` per source. |
+| **Collector jobs** | Inside the .NET backend: "Collect now" queues a full run that a background worker (`PipelineWorker`) runs one topic at a time. Hangfire is the plan for scheduled collection later | Call the scraping services and the Threads API, save raw results, and normalise every platform into one common post format. | One `ISourceCollector` per source. |
 | **Database** | PostgreSQL + pgvector, hosted on Supabase for the prototype ([D-020](DECISIONS.md#d-020-host-the-prototype-database-on-supabase)) | Topics, raw posts, cleaned posts, labels, embeddings, narratives and briefs. | The single store ([D-011](DECISIONS.md#d-011-single-postgresql-database-with-pgvector)). Details: [Database](DATABASE.md). |
 | **NLP steps** | Inside the .NET backend ([D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model); the Python service of [D-010](DECISIONS.md#d-010-add-a-python-nlp-service) is not used for the prototype) | Clean text and detect language. Send posts to the LLM in batches for mood, stance and sarcasm. Compute embeddings with a local open-source model, group posts into narratives with k-means, and draft the daily brief. | Part of the backend. |
 | **LLM API** | External: Groq, free plan ([D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)) | Labelling (`gpt-oss-20b`) and brief writing (`gpt-oss-120b`). | [D-012](DECISIONS.md#d-012-two-tier-llm-via-api) |
-| **Scraping services** | External: Apify / twitterapi.io (X, Instagram), Meta Threads API | Source data. | [D-001](DECISIONS.md#d-001-do-not-build-our-own-scrapers) to [D-004](DECISIONS.md#d-004-do-not-use-the-official-x-api-for-now) |
+| **Scraping services** | External: Apify, the `lance_api/x-tweet-scraper-api` actor for X ([D-027](DECISIONS.md#d-027-collect-x-posts-with-the-lance_api-apify-actor)); Instagram via Apify and the Meta Threads API later | Source data. | [D-001](DECISIONS.md#d-001-do-not-build-our-own-scrapers) to [D-004](DECISIONS.md#d-004-do-not-use-the-official-x-api-for-now) |
 
 > The NLP work was first planned as a separate Python service (D-010). For the prototype it all runs in the .NET backend ([D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)).
 
@@ -55,9 +55,9 @@ flowchart TB
 
 | Platform | Approach | Decision |
 |---|---|---|
-| X (Twitter) | Pay-per-result scraping service (Apify or twitterapi.io; provider **TBD**) | [D-002](DECISIONS.md#d-002-use-ready-made-scraping-services-for-x-and-instagram), [D-004](DECISIONS.md#d-004-do-not-use-the-official-x-api-for-now) |
-| Instagram | Apify, pay per result | [D-002](DECISIONS.md#d-002-use-ready-made-scraping-services-for-x-and-instagram) |
-| Threads | Meta's free official Threads API (rationed). Fallback: buy via Apify | [D-003](DECISIONS.md#d-003-use-the-official-threads-api-for-threads) |
+| X (Twitter) | Pay-per-result scraping service: Apify, `lance_api/x-tweet-scraper-api` ($0.30 per 1,000; 19 posts per keyword on the free plan). Quirks: [Notes](NOTES.md#collecting-x-posts) | [D-002](DECISIONS.md#d-002-use-ready-made-scraping-services-for-x-and-instagram), [D-004](DECISIONS.md#d-004-do-not-use-the-official-x-api-for-now) |
+| Instagram | Apify, pay per result (not built yet) | [D-002](DECISIONS.md#d-002-use-ready-made-scraping-services-for-x-and-instagram) |
+| Threads | Meta's free official Threads API (rationed). Fallback: buy via Apify (not built yet) | [D-003](DECISIONS.md#d-003-use-the-official-threads-api-for-threads) |
 
 - No in-house scraping ([D-001](DECISIONS.md#d-001-do-not-build-our-own-scrapers)) and no historical data ([D-005](DECISIONS.md#d-005-no-historical-data)).
 - Collection targets curated key accounts plus a small keyword set ([D-006](DECISIONS.md#d-006-monitor-key-accounts-and-a-small-keyword-set)), with the most-engaged posts first and retweets counted, not collected ([D-007](DECISIONS.md#d-007-collect-smart)).
@@ -80,16 +80,16 @@ These are conceptual layers in one PostgreSQL + pgvector database:
 
 ## NLP and AI layer
 
-1. **Language detection:** English, Urdu (Urdu script) or Roman Urdu, including mixed text.
-2. **Per-post labels** (cheap LLM, ~20 posts per request, strict JSON):
+1. **Language detection:** English, Urdu (Urdu script) or Roman Urdu, including mixed text, by simple rules in the cleaning step ([D-024](DECISIONS.md#d-024-cleaning-rules-and-language-tagging-in-the-backend)).
+2. **Per-post labels** (cheap LLM: Groq `gpt-oss-20b`, ~20 posts per request, strict JSON; [D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)):
    - **Mood:** sentiment and emotion.
    - **Stance toward the topic:** supportive, critical or neutral.
    - **Sarcasm likelihood.**
    - Every label carries a **confidence score**. Low confidence sends the post to human review ([D-013](DECISIONS.md#d-013-confidence-score-on-every-label)).
    - Context such as the parent post or thread is used where available.
-3. **Embeddings** for each post, stored in pgvector.
-4. **Narratives:** group posts with BERTopic and flag fast-growing or emerging narratives.
-5. **Daily brief:** the stronger LLM writes a brief that links to real posts as evidence ([D-012](DECISIONS.md#d-012-two-tier-llm-via-api)).
+3. **Embeddings** for each post from the open-source `multilingual-e5-small` model, run locally, stored in pgvector.
+4. **Narratives:** take each language's average out of the embeddings, group posts with k-means (number chosen by silhouette score), name each group with the stronger LLM, and flag growing narratives between full rounds ([D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)).
+5. **Daily brief:** the stronger LLM (`gpt-oss-120b`) writes the sentences; the code works out every figure, and each claim must cite real posts ([D-012](DECISIONS.md#d-012-two-tier-llm-via-api)).
 
 **Biggest technical risk:** Roman Urdu accuracy and sarcasm detection. Both stay unproven until tested on our labelled domain set ([D-014](DECISIONS.md#d-014-build-a-labelled-domain-dataset)).
 
@@ -101,7 +101,7 @@ These are conceptual layers in one PostgreSQL + pgvector database:
 - Deduplicate and cache, so a post is never analysed twice ([D-016](DECISIONS.md#d-016-never-analyse-the-same-post-twice)).
 - Test every pipeline step on ~100 posts before running the full collection.
 - Set a **spending cap** on every paid service.
-- Run the app locally ([D-017](DECISIONS.md#d-017-run-locally-with-docker-compose)); the prototype database is on Supabase ([D-020](DECISIONS.md#d-020-host-the-prototype-database-on-supabase)).
+- Run the app locally (backend and dashboard on a laptop; Docker Compose from [D-017](DECISIONS.md#d-017-run-locally-with-docker-compose) isn't set up); the prototype database is on Supabase ([D-020](DECISIONS.md#d-020-host-the-prototype-database-on-supabase)).
 - Never commit API keys or secrets.
 
 ## Algorithms (DAA course project)
@@ -148,7 +148,7 @@ For each algorithm the project records:
 
 The deliverables are the algorithms running inside the pipeline and dashboard, plus a report with the complexity analysis and graphs.
 
-Measurements use saved collection rounds or mock data only, never fresh scraping. The algorithm code lives in `PakPulse.Core/Algorithms/` in the backend ([Backend guide](../app/backend/CLAUDE.md#project-layout)). **Where the benchmarks run is TBD — to confirm with the team** ([Progress → Open questions](PROGRESS.md#open-questions)).
+Measurements use saved collection rounds only, never fresh scraping. The algorithm code lives in `PakPulse.Core/Algorithms/` in the backend ([Backend guide](../app/backend/CLAUDE.md#project-layout)). **Where the benchmarks run is TBD — to confirm with the team** ([Progress → Open questions](PROGRESS.md#open-questions)).
 
 ## Cost model
 

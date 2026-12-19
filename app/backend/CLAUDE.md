@@ -2,13 +2,13 @@
 
 > **Purpose:** Rules and context for any work on the ASP.NET Core backend (API + collector jobs).
 
-**Related docs:** [Root guide](../../CLAUDE.md) · [Architecture](../../docs/ARCHITECTURE.md) · [Decisions](../../docs/DECISIONS.md) · [Flow](../../docs/FLOW.md) · [Progress](../../docs/PROGRESS.md) · [Frontend design](../frontend/DESIGN.md)
+**Related docs:** [Root guide](../../CLAUDE.md) · [Architecture](../../docs/ARCHITECTURE.md) · [Decisions](../../docs/DECISIONS.md) · [Flow](../../docs/FLOW.md) · [Progress](../../docs/PROGRESS.md) · [Notes](../../docs/NOTES.md) · [Frontend design](../frontend/DESIGN.md)
 
 ---
 
 ## Before you code
 
-- [ ] Read the [Root guide](../../CLAUDE.md), [Architecture](../../docs/ARCHITECTURE.md), [Decisions](../../docs/DECISIONS.md) and [Flow](../../docs/FLOW.md).
+- [ ] Read the [Root guide](../../CLAUDE.md), [Architecture](../../docs/ARCHITECTURE.md), [Decisions](../../docs/DECISIONS.md), [Flow](../../docs/FLOW.md) and [Notes](../../docs/NOTES.md) (scraper and AI quirks).
 - [ ] Check [Progress](../../docs/PROGRESS.md) for the current milestone and open questions.
 - [ ] **If anything is unclear, ask Rohail or Hasaan.** Do not guess on scope, cost, data sources or architecture.
 
@@ -26,19 +26,19 @@ NLP work (cleaning, labelling, embeddings, narratives, brief) also runs in the b
 | Item | Choice |
 |---|---|
 | Framework | ASP.NET Core ([D-008](../../docs/DECISIONS.md#d-008-backend-framework-is-aspnet-core)) |
-| .NET version | .NET 10 ([Phase 1 plan](../../docs/PHASE1_DATABASE_PLAN.md)) |
+| .NET version | .NET 10 |
 | ORM | Entity Framework Core with the Npgsql provider. Models map onto the existing tables; EF Core migrations are **not** used ([D-021](../../docs/DECISIONS.md#d-021-database-first-sql-scripts-are-the-master-copy)) |
 | Database | PostgreSQL + pgvector on Supabase, schema `pakpulse` ([D-011](../../docs/DECISIONS.md#d-011-single-postgresql-database-with-pgvector), [D-020](../../docs/DECISIONS.md#d-020-host-the-prototype-database-on-supabase)) |
-| Scheduling | Hangfire (prototype: manual "Collect now" trigger) |
-| Local run | Runs on the developer's laptop ([D-017](../../docs/DECISIONS.md#d-017-run-locally-with-docker-compose)); connects to Supabase |
+| Scheduling | Prototype: "Collect now" queues a run (`PipelineQueue`, an in-memory `Channel`) that `PipelineWorker` (a `BackgroundService`) runs. Hangfire later for scheduled collection |
+| Local run | `dotnet run --project src/PakPulse.Api` on the developer's laptop (http://localhost:5186); connects to Supabase |
 | Auth | **TBD — to confirm with the team** |
 
 ## Responsibilities
 
 1. **Topic management:** keywords (English / Urdu / Roman Urdu), categories and key accounts.
-2. **Collection triggering:** manual for the prototype, Hangfire later ([Flow → Prototype vs future mode](../../docs/FLOW.md#prototype-vs-future-mode)).
-3. **Normalisation:** map every platform into one common post format. The format's fields are **TBD**.
-4. **NLP steps** for new posts: clean, label, embed, group into narratives.
+2. **Collection triggering:** "Collect now" for the prototype (background worker), Hangfire later ([Flow → Prototype vs future mode](../../docs/FLOW.md#prototype-vs-future-mode)).
+3. **Normalisation:** map every platform into one common post format: `CollectedPost` in `PakPulse.Core/Collection/`, saved to the `posts` table.
+4. **NLP steps** for new posts: clean, label, embed, group into narratives, write the brief.
 5. **Serving dashboard data:** trends, mood and stance breakdowns, narratives, sample posts, briefs and the review queue.
 
 ## Conventions (must follow)

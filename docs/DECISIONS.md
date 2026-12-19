@@ -211,7 +211,7 @@
 ### D-021 Database-first: SQL scripts are the master copy
 
 - **Date:** 2026-10-20 · **Status:** Accepted
-- **Context:** The [Phase 1 plan](PHASE1_DATABASE_PLAN.md) proposed code-first, where the backend's C# models generate the tables through EF Core migrations. Rohail chose to build the tables first, so the database could be set up and checked before any backend work.
+- **Context:** The Phase 1 plan (a planning document, removed on 2026-12-19) proposed code-first, where the backend's C# models generate the tables through EF Core migrations. Rohail chose to build the tables first, so the database could be set up and checked before any backend work.
 - **Decision:** Numbered SQL scripts in `app/database/migrations/` are the master copy of the schema. Changes are made by adding a new script and running it in Supabase. The backend's EF Core models are written to match the tables, and EF Core migrations are **not** used to create or change tables.
 - **Consequences:** The database exists before the backend does, and anyone can rebuild it by running the scripts in order. Each schema change takes two steps (script, then models), and nothing checks automatically that the two match, so the backend should test its mappings against the real database.
 - **Alternatives considered:** Code-first EF Core migrations (the standard .NET way, with only one place to change, but the tables would wait on backend code).

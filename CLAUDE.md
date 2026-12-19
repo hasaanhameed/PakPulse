@@ -2,7 +2,7 @@
 
 > **Purpose:** The entry point for Claude Code. Read this first in every session.
 
-**Related docs:** [README](README.md) · [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) · [Flow](docs/FLOW.md) · [Progress](docs/PROGRESS.md) · [Backend guide](app/backend/CLAUDE.md) · [Frontend design](app/frontend/DESIGN.md)
+**Related docs:** [README](README.md) · [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) · [Flow](docs/FLOW.md) · [Progress](docs/PROGRESS.md) · [Notes](docs/NOTES.md) · [Backend guide](app/backend/CLAUDE.md) · [Frontend design](app/frontend/DESIGN.md)
 
 ---
 
@@ -14,7 +14,7 @@ PakPulse is a social media listening and analysis system built by **InfinityX Di
 
 - **Prototype / proof of concept** for demos.
 - **Budget:** ~Rs 2,000 in total (one-off) for data and AI. It runs locally on a laptop with no hosting cost.
-- One topic, ~6,000 posts collected in 2–3 collection rounds. **Collect once, save, and reuse the data for every demo.**
+- Five demo topics (Navy, Army & ISPR, IMF, Petrol prices, Lahore smog), built up over several collection rounds toward ~6,000 posts. **Collect, save, and reuse the data for every demo.**
 - **Dashboard prototype** shows the backend's data ([Frontend design](app/frontend/DESIGN.md#data)). **Database set up on Supabase** ([Database](docs/DATABASE.md)). **Backend connects to Supabase** (Core, Infrastructure and Api layers; [Backend guide](app/backend/CLAUDE.md)). **Real X posts are collected through Apify** for five demo topics ([Progress](docs/PROGRESS.md)); there is no mock data any more. **LLM labelling runs on Groq** ([D-025](docs/DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)), and **narratives** are built in the backend ([D-026](docs/DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)). **The daily brief** is written by the backend too. The dashboard shows the backend's data (`GET /dashboard`). Do not write code unless asked.
 - Status and milestones: [Progress](docs/PROGRESS.md).
 - **Also a DAA course project.** String matching, greedy bin packing and heaps are written from scratch for real pipeline problems and analysed ([Architecture → Algorithms](docs/ARCHITECTURE.md#algorithms-daa-course-project), [D-023](docs/DECISIONS.md#d-023-use-course-algorithms-only-where-they-fit-naturally)). Do not add course algorithms that don't fit a real problem, and do not use library versions of these algorithms. The plan is provisional until the course's project requirements document arrives.
@@ -27,6 +27,7 @@ PakPulse is a social media listening and analysis system built by **InfinityX Di
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, data sources, storage, NLP layer, costs, risks | **Before any work** |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (D-001 onwards): the "why" | **Before any work**, and when making a new decision |
 | [docs/PROGRESS.md](docs/PROGRESS.md) | Status, milestones, budget, open questions | **Before any work**, and when status changes |
+| [docs/NOTES.md](docs/NOTES.md) | Findings from building it: scraper quirks, AI limits, fixes, gotchas | **Before any work** on collection, labelling, narratives or the dashboard; add new findings here |
 | [docs/FLOW.md](docs/FLOW.md) | Pipeline and data flow, human review loop, failure handling | Working on collection, analysis or reporting |
 | [docs/DATABASE.md](docs/DATABASE.md) | Tables, allowed values, how to change the schema, connecting to Supabase | **Before any database or backend work** |
 | [app/backend/CLAUDE.md](app/backend/CLAUDE.md) | Backend conventions and stack | **Before any backend work** |
@@ -34,7 +35,7 @@ PakPulse is a social media listening and analysis system built by **InfinityX Di
 
 ## Working rules for Claude Code
 
-1. **Always read** [Architecture](docs/ARCHITECTURE.md), [Decisions](docs/DECISIONS.md) and [Progress](docs/PROGRESS.md) before starting work.
+1. **Always read** [Architecture](docs/ARCHITECTURE.md), [Decisions](docs/DECISIONS.md), [Progress](docs/PROGRESS.md) and [Notes](docs/NOTES.md) before starting work.
 2. Read the [Backend guide](app/backend/CLAUDE.md) before backend work, and the [Frontend design](app/frontend/DESIGN.md) before frontend work.
 3. **Ask Rohail or Hasaan when anything is ambiguous.** Do not guess on scope, cost, data sources or architecture.
 4. **Never add a paid service or raise spending without approval.** Respect the spending caps.
@@ -78,7 +79,7 @@ PakPulse/
 │   ├── backend/      ← ASP.NET Core API + collector jobs (CLAUDE.md = backend guide)
 │   ├── database/     ← SQL scripts for the Supabase database (migrations/ = the master copy)
 │   └── frontend/     ← Next.js dashboard (DESIGN.md = design guide)
-├── docs/             ← Architecture, database, decisions, flow and progress docs
+├── docs/             ← Architecture, database, decisions, flow, progress and notes docs
 ├── .gitignore        ← Git ignore rules (build output, secrets, local data)
 ├── CLAUDE.md         ← This file: Claude Code entry point
 └── README.md         ← Human-facing overview

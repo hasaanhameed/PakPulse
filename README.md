@@ -2,7 +2,7 @@
 
 > **Purpose:** An overview of PakPulse for people new to the project.
 
-**Related docs:** [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) · [Flow](docs/FLOW.md) · [Progress](docs/PROGRESS.md) · [Claude Code guide](CLAUDE.md)
+**Related docs:** [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) · [Flow](docs/FLOW.md) · [Progress](docs/PROGRESS.md) · [Notes](docs/NOTES.md) · [Claude Code guide](CLAUDE.md)
 
 ---
 
@@ -26,7 +26,7 @@ PakPulse does aggregate analysis only. It does not profile individuals.
 
 ## Platforms and languages
 
-- **Platforms (initial):** X (Twitter), Instagram, Threads. YouTube, Telegram, Bluesky, news (GDELT/RSS) and Reddit may be added later.
+- **Platforms (initial):** X (Twitter) now; Instagram and Threads planned. YouTube, Telegram, Bluesky, news (GDELT/RSS) and Reddit may be added later.
 - **Languages:** English, Urdu (Urdu script) and Roman Urdu (Urdu written in Latin script, often mixed with English).
 - **Current trends only.** There is no historical analysis.
 
@@ -35,12 +35,12 @@ PakPulse does aggregate analysis only. It does not profile individuals.
 | Part | Technology |
 |---|---|
 | Dashboard | Next.js |
-| Backend API + collectors | ASP.NET Core, Entity Framework Core, Hangfire |
+| Backend API + collectors | ASP.NET Core (.NET 10), Entity Framework Core, a background worker for "Collect now" |
 | Database | PostgreSQL + pgvector (Supabase for the prototype) |
 | NLP steps | Inside the .NET backend: ONNX Runtime with the open-source multilingual-e5-small model, ML.NET k-means |
 | AI | Groq LLM API (gpt-oss-20b for labels, gpt-oss-120b for narrative names and briefs) |
-| Data sources | Apify / twitterapi.io, Meta Threads API |
-| Local run | Docker Compose |
+| Data sources | X through the `lance_api` scraper on Apify; Meta Threads API planned |
+| Local run | Backend and dashboard run on a laptop; the database is on Supabase |
 
 ## Course project
 
@@ -58,7 +58,9 @@ The dashboard talks to the backend API. The backend runs the collectors, stores 
 
 ## Getting started
 
-**TBD — to be written when code exists.** The whole system is expected to start locally with a single Docker Compose command.
+Step by step (secrets, the embedding model download, running the backend and the dashboard): [Notes → Start here](docs/NOTES.md#start-here-rohail-2026-12-20).
+
+In short: set the user secrets, then `dotnet run --project src/PakPulse.Api` in `app/backend` and `npm run dev` in `app/frontend`, and open http://localhost:3000.
 
 ## Documentation
 
@@ -69,13 +71,14 @@ The dashboard talks to the backend API. The backend runs the collectors, stores 
 | [docs/DATABASE.md](docs/DATABASE.md) | The tables, and how to change and connect to the database |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Why things are built the way they are |
 | [docs/PROGRESS.md](docs/PROGRESS.md) | Status, milestones, budget, open questions |
+| [docs/NOTES.md](docs/NOTES.md) | Findings and gotchas from building it: scrapers, AI limits, fixes |
 | [app/backend/CLAUDE.md](app/backend/CLAUDE.md) | Backend guide |
 | [app/frontend/DESIGN.md](app/frontend/DESIGN.md) | Dashboard design guide |
 | [CLAUDE.md](CLAUDE.md) | Working rules for Claude Code |
 
 ## Status
 
-**Prototype / proof of concept. No code yet.** See [Progress](docs/PROGRESS.md).
+**Prototype / proof of concept, working end to end on real X posts** for five topics (collect, clean, label, narratives, brief, dashboard). See [Progress](docs/PROGRESS.md).
 
 ## Owner
 

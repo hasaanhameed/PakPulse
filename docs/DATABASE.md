@@ -2,7 +2,7 @@
 
 > **Purpose:** What the database holds, where it runs, how to change it and how the backend connects to it.
 
-**Related docs:** [Architecture → Data storage](ARCHITECTURE.md#data-storage) · [Decisions](DECISIONS.md) · [Flow](FLOW.md) · [Progress](PROGRESS.md) · [Backend guide](../app/backend/CLAUDE.md) · [Phase 1 plan](PHASE1_DATABASE_PLAN.md)
+**Related docs:** [Architecture → Data storage](ARCHITECTURE.md#data-storage) · [Decisions](DECISIONS.md) · [Flow](FLOW.md) · [Progress](PROGRESS.md) · [Backend guide](../app/backend/CLAUDE.md)
 
 ---
 
@@ -14,7 +14,7 @@
 | Schema | Everything lives in the **`pakpulse`** schema, not `public` |
 | Tables | 16, in 6 groups (below) |
 | Master copy | The numbered SQL scripts in [app/database/migrations/](../app/database/migrations/) ([D-021](DECISIONS.md#d-021-database-first-sql-scripts-are-the-master-copy)) |
-| Status | Created 2026-10-20. Empty: no data yet. |
+| Status | Created 2026-10-20. Holds real X posts for five topics since 2026-12-19 (mock data removed). |
 
 ## How to change the database
 
@@ -150,3 +150,4 @@ The backend reads the full connection string from .NET **user secrets** on each 
 - **Free projects pause after 7 days without use.** Before a demo, open the Supabase dashboard and click **Restore** if needed. Data is kept.
 - **Free plan limit: 500 MB.** The prototype needs an estimated 100–170 MB.
 - Keep each collection round's raw files locally as a backup (they are never committed).
+- `raw_posts.payload` is kept exactly as received. For lance_api posts that first came back without text and were filled in later by link lookup, the raw row still shows the empty version; the cleaned `posts` row has the full text ([Notes](NOTES.md#lance_api-quirks-all-handled-in-code)).
