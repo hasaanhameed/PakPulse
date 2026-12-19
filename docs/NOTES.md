@@ -1,0 +1,104 @@
+# PakPulse — Notes and Findings
+
+> **Purpose:** Things we found out while building, which the code alone doesn't tell you: what failed, why, and what we did about it. Read this before working on collection, labelling, narratives or the dashboard.
+
+**Related docs:** [Progress](PROGRESS.md) · [Decisions](DECISIONS.md) · [Architecture](ARCHITECTURE.md) · [Backend guide](../app/backend/CLAUDE.md) · [Frontend design](../app/frontend/DESIGN.md) · [Root guide](../CLAUDE.md)
+
+---
+
+## Start here (Rohail, 2026-12-20)
+
+**Where things stand:** the whole pipeline works end to end on real X posts: collect → clean → label → embed → narratives → brief → dashboard. Five topics exist (Navy, Army & ISPR, IMF, Petrol prices, Lahore smog); four have posts, narratives and a brief. Lahore smog has too few posts so far. Details: [Progress](PROGRESS.md).
+
+**To run it on your laptop:**
+
+1. **Secrets** (user secrets, from `app/backend/src/PakPulse.Api`; get the values from Hasaan, never in chat or the repo):
+   ```
+   dotnet user-secrets set "ConnectionStrings:PakPulse" "<Supabase connection string>"
+   dotnet user-secrets set "Groq:ApiKey" "<key>"
+   dotnet user-secrets set "Apify:Token" "<token>"
+   ```
+2. **Embedding model** (one-time, 475 MB, outside the repo): put `model.onnx` and `sentencepiece.bpe.model` from the `onnx` folder of [intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small/tree/main/onnx) into `C:\Users\<you>\.pakpulse\models\multilingual-e5-small\`.
+3. **Backend:** `cd app/backend` → `dotnet run --project src/PakPulse.Api` (http://localhost:5186; `GET /health/db` should say OK).
+4. **Dashboard:** `cd app/frontend` → `npm install` → `npm run dev` (http://localhost:3000). Pick a topic in the sidebar.
+5. **Collect more:** Topic setup → **Collect now**. It runs in the background and the timeline shows each step. It costs a few cents on Apify and uses Groq's free daily allowance.
+
+**Before you change anything:** read this file, then [Decisions](DECISIONS.md) D-024 to D-027 (the newest ones).
+
+## Collecting X posts
+
+### Scrapers we tried (2026-12-19)
+
+| Scraper | What happened | Verdict |
+|---|---|---|
+| `scraping_solutions/twitter-x-scraper-…` | 0 posts in 2 runs: errors on the actor's side | Dropped |
+| `xquik/x-tweet-scraper` | Worked once (20 posts); otherwise its own service was "busy" (HTTP 503 from X) for 6+ minutes per run, then gave up with 0 posts | Dropped, kept as a code fallback |
+| `altimis/scweet` | "At its capacity"; free plan is a 3,000-post trial | Not used |
+| `danek/twitter-scraper` | 0 posts in a test | Not used |
+| `apidojo/tweet-scraper` | The most used and reliable, but the Apify **free plan can't call it through the API** (needs the $19/month plan) | Paid fallback |
+| twitterapi.io | **Shut down on 2026-12-19** ("permanently discontinued") | Gone |
+| **`lance_api/x-tweet-scraper-api`** | Works: 39 posts in 18 s in a test; every real round succeeded | **In use** ([D-027](DECISIONS.md#d-027-collect-x-posts-with-the-lance_api-apify-actor)) |
+
+- **Apify's "success rate" is misleading.** A run that returns 0 posts because X was busy still counts as "succeeded". Judge an actor by posts actually returned.
+- **The official X API** is the reliable, legally clean option but costs about $0.005 a post (~16× the scraper). 5 topics × 1,000 posts a day ≈ $25/day ≈ Rs 7,000/day ≈ Rs 2 lakh/month (Oct 2026 price; re-check before quoting).
+
+### lance_api quirks (all handled in code)
+
+1. **19 posts per keyword per round** on Apify's free plan (800 on paid plans). A round can't pass ~19 × keywords. More data means more rounds.
+2. **About half the English search results come back empty**: a tweet id and link but `text: null`, no date, no likes. Urdu and Roman Urdu searches didn't have this. Looking the tweet up by its link returns it in full, so `ApifyXCollector` fills empties in after every search.
+3. **Per-minute limit on the free tier** (`FREE_USER_MINUTE_LIMIT`, "Too many requests were started in a short time"). Lookups go in batches of 20 and the refused ones are retried after a minute (up to three rounds). Refused lookups cost nothing.
+4. **A search that finds nothing still writes one blank row** (`tweetId: ""`). Both parsers skip rows with an empty id. (Before the fix, 4 blank "posts" got into the database; they were deleted.)
+5. **An empty list is rejected** (`profiles` must have at least 1 item), so lists are only sent when they have items.
+6. **Some keywords return almost nothing**: "pak bahriya", "bahri mashqein" and all of Lahore smog's keywords in two tries (X returned empty pages, even for "سموگ"). Lahore smog needs another round later, or broader keywords.
+
+### Costs and money
+
+- **Failed runs still cost money** (compute). `CollectionFailedException` carries the cost so it's recorded as spend anyway.
+- **A stuck run keeps running on Apify** if the backend stops. Abort it in the Apify console (or via the API) so it stops charging.
+- Apify usage so far: ≈ $0.22 of the free $5/month (tests, failed xquik runs, real collection). Our spend table records ≈ $0.09 of it, because test runs made from scripts outside the app weren't recorded.
+
+## AI labelling (Groq)
+
+- **Free plan limits (per model):** 100 requests a day, 8,000 tokens a minute, 200,000 tokens a day. A post costs ~140 tokens, so **about 1,400 posts a day**. When the daily allowance runs out, the label step stops with a clear message; unlabelled posts are picked up by the next run (nothing is labelled twice).
+- **Prompt lesson (label-v1 → v2):** the model read "sarcasm confidence" as "how sarcastic", so 75 of 100 posts went to review. Saying "confidence = how sure you are that your answer is right" fixed it (1 in 100).
+- **Strict JSON schema isn't fully strict on Groq:** it once returned the emotion "angry" instead of "anger" and Groq rejected the whole answer (HTTP 400 `json_validate_failed`). The client asks again.
+- **The LLM is worse at language than our rules:** 58% vs 92% correct on test posts (it over-uses "mixed"). `posts.language` comes from the cleaning rules; the LLM's guess is kept in `post_labels.language_detected` only.
+- **gpt-oss models "think" first;** `reasoning_effort: low` keeps that short and saves tokens.
+- **Review queue:** with the placeholder threshold 0.6, almost nothing goes to review (2 of 455 test posts). Too few to build the test set (open question 9).
+
+## Cleaning
+
+- **Dropping posts without a keyword is too blunt:** many on-topic posts (complaints, sarcasm, replies) don't contain an exact keyword. Keyword hits are a relevance signal only; the LLM's `off_topic` stance handles noise ([D-024](DECISIONS.md#d-024-cleaning-rules-and-language-tagging-in-the-backend)).
+- **Real Pakistani X has lots of word-for-word reposts.** Near-copy detection (Rabin-Karp) drops them; each keeps a `near_copy:<id>` reason, so copy-paste campaigns can still be counted.
+- **Language rules miss Bengali or Hindi written in English letters** (seen in "Pakistan Army" results); they get tagged English or other.
+
+## Narratives (embeddings)
+
+- **Multilingual embeddings group by language, not meaning.** An English and a Roman Urdu post about the same rescue scored as less alike than two Roman Urdu posts on different subjects. Taking each language's average vector out first (`VectorMath.CentreByGroup`) raised narrative purity from ~50% to ~90% on test data ([D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)).
+- **k-means with the silhouette score** picks the number of narratives. Small topics get fewer groups (at least 8 posts per group, at least 16 posts in all). Fewer than 16 posts: the step fails with "too few posts", shown on the timeline.
+- **Same posts → same narratives:** posts are read in a fixed order and k-means has a fixed seed. Without the fixed order the number of narratives changed between runs.
+- **Off-topic posts are left out** of narratives and the dashboard.
+- **Hostile cross-border posts** show up as their own narrative in the Navy and Army topics (labelled critical). That's real reaction, not a bug.
+
+## Pipeline and backend
+
+- **The "Collect now" queue lives in memory.** Restarting the backend loses queued and running runs. On startup, steps left "running" are marked failed ("the backend restarted"), so they don't look stuck. Re-queue after a restart.
+- **Fill in and process:** `POST /topics/{id}/pipeline?collect=false` doesn't collect new posts; it fills in posts that came without text, then cleans, labels, groups and writes the brief. Use it to repair or re-process a topic.
+- **Every step records itself in `pipeline_runs`,** including why it couldn't run. The dashboard's timeline is built from these.
+- **Database-first:** schema changes are new SQL scripts in `app/database/migrations/` run in Supabase, then the C# models ([D-021](DECISIONS.md#d-021-database-first-sql-scripts-are-the-master-copy)). Script 004 (`keyword_hits`) was the latest.
+
+## Dashboard (Next.js)
+
+- **This Next.js (16.5) differs from older versions.** Read the docs bundled in `node_modules/next/dist/docs/` before writing code (see `app/frontend/AGENTS.md`).
+- **"Every page fails with a Google font error"** (`next/font/google queries have exactly one entry`): delete `app/frontend/.next` (build cache) and restart.
+- **"Issues" badge with `bis_skin_checked` hydration warnings:** a browser extension (Bitdefender) editing the page. Not our bug; use a window without extensions.
+- **`next dev` may stop once to show an upgrade notice;** start it again. We upgraded to 16.5.3 for 7 moderate security advisories (`npm audit` now clean). Upgrades are always the team's call.
+- **"Can't reach the backend":** the backend isn't running (or is restarting).
+
+## Ideas not done yet
+
+- More collection rounds (gives growth trends; Lahore smog needs posts).
+- A higher review threshold, or a random sample, to build the labelled test set (open question 9).
+- DAA benchmarks on the real posts now that saved rounds exist.
+- Instagram and Threads collectors.
+- A legal view on scrapers before any client use (D-002).
