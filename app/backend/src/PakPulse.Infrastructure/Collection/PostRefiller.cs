@@ -25,13 +25,33 @@ public class PostRefiller(PakPulseDbContext db, ISourceCollector collector, ICon
         var empty = await db.Posts
             .Where(p => p.TopicId == topicId && p.Status == PostStatus.Dropped && p.DropReason == "no_text" && p.Url != null)
             .ToListAsync(cancellationToken);
-        if (empty.Count == 0) return new RefillSummary(0, 0, 0);
-
+        // Recorded as a collecting step even when there is nothing to fill in, so the dashboard's timeline sees the run start.
         var run = new PipelineRun { TopicId = topicId, Stage = PipelineStage.Collect, StartedAt = DateTime.UtcNow, ItemsIn = empty.Count };
         db.PipelineRuns.Add(run);
         await db.SaveChangesAsync(cancellationToken);
+        if (empty.Count == 0)
+        {
+            run.Status = PipelineStatus.Succeeded;
+            run.ItemsOut = 0;
+            run.FinishedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync(cancellationToken);
+            return new RefillSummary(0, 0, 0);
+        }
 
-        var (found, cost) = await apify.LookupAsync(empty.Select(p => p.Url!).ToList(), cancellationToken);
+        List<CollectedPost> found;
+        decimal cost;
+        try
+        {
+            (found, cost) = await apify.LookupAsync(empty.Select(p => p.Url!).ToList(), cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            run.Status = PipelineStatus.Failed;
+            run.Error = ex.Message;
+            run.FinishedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync(CancellationToken.None);
+            throw;
+        }
         var byId = found.Where(p => p.Text.Length > 0).ToDictionary(p => p.PlatformPostId);
 
         int filled = 0;

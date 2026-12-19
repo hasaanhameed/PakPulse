@@ -27,7 +27,7 @@ public sealed class PipelineWorker(PipelineQueue queue, IServiceScopeFactory sco
     {
         await CloseInterruptedRunsAsync(stoppingToken);
 
-        await foreach (var topicId in queue.ReadAllAsync(stoppingToken))
+        await foreach (var (topicId, collectNew) in queue.ReadAllAsync(stoppingToken))
         {
             queue.Started(topicId);
             try
@@ -38,8 +38,11 @@ public sealed class PipelineWorker(PipelineQueue queue, IServiceScopeFactory sco
                 var s = scope.ServiceProvider;
                 int maxPosts = int.TryParse(config["Collection:MaxPostsPerRound"], out var m) ? m : 1000;
 
-                logger.LogInformation("Pipeline for topic {TopicId}: collecting", topicId);
-                await s.GetRequiredService<CollectionRunner>().RunAsync(topicId, maxPosts, isTestRun: false, stoppingToken);
+                logger.LogInformation("Pipeline for topic {TopicId}: {Mode}", topicId, collectNew ? "collecting" : "filling in");
+                if (collectNew)
+                    await s.GetRequiredService<CollectionRunner>().RunAsync(topicId, maxPosts, isTestRun: false, stoppingToken);
+                else
+                    await s.GetRequiredService<PostRefiller>().RunAsync(topicId, stoppingToken);   // shown as the collecting step
                 await s.GetRequiredService<PostCleaner>().RunAsync(topicId, stoppingToken);
                 await s.GetRequiredService<PostLabeller>().RunAsync(topicId, int.MaxValue, isTestRun: false, stoppingToken);
                 await s.GetRequiredService<PostEmbedder>().RunAsync(topicId, stoppingToken);

@@ -9,16 +9,19 @@ namespace PakPulse.Infrastructure.Pipeline;
 /// </summary>
 public sealed class PipelineQueue
 {
-    private readonly Channel<long> _channel = Channel.CreateUnbounded<long>();
+    private readonly Channel<(long TopicId, bool CollectNew)> _channel = Channel.CreateUnbounded<(long, bool)>();
     private readonly HashSet<long> _busy = [];
     private (long TopicId, DateTime Since)? _running;
 
-    /// <summary>False if the topic is already queued or running.</summary>
-    public bool TryEnqueue(long topicId)
+    /// <summary>
+    /// Queues a full run. collectNew = false skips collecting new posts: it only fills in posts that came without text,
+    /// then processes what is there. False if the topic is already queued or running.
+    /// </summary>
+    public bool TryEnqueue(long topicId, bool collectNew = true)
     {
         lock (_busy)
             if (!_busy.Add(topicId)) return false;
-        return _channel.Writer.TryWrite(topicId);
+        return _channel.Writer.TryWrite((topicId, collectNew));
     }
 
     public bool IsBusy(long topicId)
@@ -41,7 +44,7 @@ public sealed class PipelineQueue
         lock (_busy) _running = (topicId, DateTime.UtcNow);
     }
 
-    internal IAsyncEnumerable<long> ReadAllAsync(CancellationToken cancellationToken) => _channel.Reader.ReadAllAsync(cancellationToken);
+    internal IAsyncEnumerable<(long TopicId, bool CollectNew)> ReadAllAsync(CancellationToken cancellationToken) => _channel.Reader.ReadAllAsync(cancellationToken);
 
     internal void Done(long topicId)
     {
