@@ -7,6 +7,8 @@ using PakPulse.Infrastructure;
 using PakPulse.Infrastructure.Cleaning;
 using PakPulse.Infrastructure.Collection;
 using PakPulse.Infrastructure.Data;
+using PakPulse.Infrastructure.Embeddings;
+using PakPulse.Infrastructure.Narratives;
 using PakPulse.Infrastructure.Labelling;
 using PakPulse.Infrastructure.Llm;
 
@@ -20,6 +22,8 @@ builder.Services.AddInfrastructure(connectionString);   // register the database
 // Options pattern: copy config sections into typed settings classes. Groq:ApiKey comes from user secrets.
 builder.Services.Configure<GroqOptions>(builder.Configuration.GetSection("Groq"));
 builder.Services.Configure<LabellingOptions>(builder.Configuration.GetSection("Labelling"));
+builder.Services.Configure<EmbeddingOptions>(builder.Configuration.GetSection("Embeddings"));
+builder.Services.Configure<NarrativeOptions>(builder.Configuration.GetSection("Narratives"));
 
 // Enums travel as snake_case text in JSON, the same as in the database: Language.RomanUr <-> "roman_ur".
 builder.Services.ConfigureHttpJsonOptions(o =>
@@ -101,6 +105,38 @@ app.MapPost("/topics/{topicId:long}/label", async (long topicId, PostLabeller la
         return Results.Problem(e.Message, statusCode: StatusCodes.Status502BadGateway);
     }
 });
+
+// ----- Embeddings and narratives -----
+
+// Stores an embedding for each clean post that has none yet (local open-source model, no cost).
+app.MapPost("/topics/{topicId:long}/embed", async (long topicId, PostEmbedder embedder) =>
+{
+    try { return Results.Ok(await embedder.RunAsync(topicId)); }
+    catch (KeyNotFoundException e) { return Results.NotFound(e.Message); }
+});
+
+// Groups the topic's embedded posts into narratives, replacing the previous ones.
+app.MapPost("/topics/{topicId:long}/narratives", async (long topicId, NarrativeBuilder builder) =>
+{
+    try { return Results.Ok(await builder.RunAsync(topicId)); }
+    catch (KeyNotFoundException e) { return Results.NotFound(e.Message); }
+    catch (InvalidOperationException e) { return Results.BadRequest(e.Message); }
+    catch (HttpRequestException e) { return Results.Problem(e.Message, statusCode: StatusCodes.Status502BadGateway); }
+});
+
+// The topic's narratives, biggest first, each with its example (most-engaged) posts.
+app.MapGet("/topics/{topicId:long}/narratives", async (long topicId, PakPulseDbContext db) =>
+    await db.Narratives
+        .Where(n => n.TopicId == topicId)
+        .OrderByDescending(n => n.PostCount)
+        .Select(n => new
+        {
+            n.Id, n.Title, n.Summary, n.PostCount, n.ShareLatestRound, n.SharePreviousRound, n.GrowthScore, n.IsEmerging,
+            Examples = n.NarrativePosts.Where(np => np.IsRepresentative)
+                .OrderByDescending(np => np.Post.Likes + np.Post.Reposts + np.Post.Replies + np.Post.Quotes)
+                .Select(np => new { np.Post.Id, np.Post.Text, np.Post.Url, np.Post.Likes, np.Post.Reposts }),
+        })
+        .ToListAsync());
 
 app.Run();
 
