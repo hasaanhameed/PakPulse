@@ -34,7 +34,7 @@ Newest first. One entry per round of work: what changed and where to read about 
 - **Codes aligned (open question 12):** the dashboard now uses the database's language codes (`roman_ur`, plus `mixed` and `other`).
 - **Choices:** off-topic posts are left out of the dashboard and of narratives (the "navy blue suit" group is gone; 7 narratives now). "Mixed" mood shows as neutral. Test rounds are hidden. Mock posts get no source link.
 - **Checked:** every screen loads with the mock topic's data (411 on-topic posts); `GET /dashboard` takes under a second. Not checked by eye yet (no browser access in this session).
-- **Found:** after the changes every page failed on the Urdu Google font; deleting the `.next` build cache fixed it. Next.js 16.4.2 also printed a security upgrade notice when starting (not acted on).
+- **Found:** after the changes every page failed on the Urdu Google font; deleting the `.next` build cache fixed it. Next.js 16.4.2 also printed a security upgrade notice when starting: 7 moderate advisories (caching, Edge runtime, image optimisation). Upgraded to 16.5.3 the same day; `npm audit` now finds 0 vulnerabilities, the build passes and every screen loads.
 
 ### 2026-12-19: Daily brief (Hasaan)
 
