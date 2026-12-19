@@ -22,10 +22,12 @@ var builder = WebApplication.CreateBuilder(args);
 // The connection string comes from user secrets on each laptop, never from committed files.
 var connectionString = builder.Configuration.GetConnectionString("PakPulse")
     ?? throw new InvalidOperationException("Connection string 'PakPulse' is missing. Set it with dotnet user-secrets.");
-builder.Services.AddInfrastructure(connectionString);   // register the database (DI)
+// Register the database and services (DI). Collection:XSource picks the X collector: "apify" (real) or "mock".
+builder.Services.AddInfrastructure(connectionString, builder.Configuration["Collection:XSource"] ?? "mock");
 
 // Options pattern: copy config sections into typed settings classes. Groq:ApiKey comes from user secrets.
 builder.Services.Configure<GroqOptions>(builder.Configuration.GetSection("Groq"));
+builder.Services.Configure<ApifyOptions>(builder.Configuration.GetSection("Apify"));   // Apify:Token from user secrets
 builder.Services.Configure<LabellingOptions>(builder.Configuration.GetSection("Labelling"));
 builder.Services.Configure<EmbeddingOptions>(builder.Configuration.GetSection("Embeddings"));
 builder.Services.Configure<NarrativeOptions>(builder.Configuration.GetSection("Narratives"));
@@ -74,6 +76,11 @@ app.MapPost("/topics/{topicId:long}/collect", async (long topicId, CollectionRun
     catch (KeyNotFoundException e)
     {
         return Results.NotFound(e.Message);
+    }
+    catch (Exception e) when (e is InvalidOperationException or TimeoutException or HttpRequestException)
+    {
+        // The source failed (e.g. the scraper was busy). The round is already marked failed in the database.
+        return Results.Problem(e.Message, statusCode: StatusCodes.Status502BadGateway);
     }
 });
 

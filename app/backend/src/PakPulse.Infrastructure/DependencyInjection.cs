@@ -23,7 +23,8 @@ public static class DependencyInjection
     /// Registers the database so other classes can ask for a PakPulseDbContext.
     /// The Api calls this once at startup: builder.Services.AddInfrastructure(connectionString).
     /// </summary>
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string connectionString)
+    /// <param name="xSource">"apify" for real X posts (ApifyXCollector), "mock" for the 500 fictional tweets (MockXCollector).</param>
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string connectionString, string xSource = "mock")
     {
         services.AddDbContext<PakPulseDbContext>(options => options
             .UseNpgsql(connectionString, npgsql => npgsql.UseVector())
@@ -55,8 +56,15 @@ public static class DependencyInjection
             http.Timeout = TimeSpan.FromMinutes(3);
         });
 
-        // The X source. Mock data until an Apify actor works; then swap this one line (D-015).
-        services.AddScoped<ISourceCollector, MockXCollector>();
+        // The X source (D-015: one class per source, chosen here). Setting: Collection:XSource.
+        if (xSource.Equals("apify", StringComparison.OrdinalIgnoreCase))
+            services.AddHttpClient<ISourceCollector, ApifyXCollector>(http =>
+            {
+                http.BaseAddress = new Uri("https://api.apify.com/v2/");
+                http.Timeout = TimeSpan.FromMinutes(2);   // per call; a run is waited for in 60-second checks
+            });
+        else
+            services.AddScoped<ISourceCollector, MockXCollector>();
 
         return services;
     }
