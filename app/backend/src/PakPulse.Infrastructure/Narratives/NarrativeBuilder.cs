@@ -62,8 +62,11 @@ public class NarrativeBuilder(PakPulseDbContext db, ILlmClient llm, IOptions<Gro
             .OrderBy(p => p.Id)   // fixed order, so the same posts always give the same narratives
             .Select(p => new Item(p.Id, p.Text, p.Language ?? Language.Other, p.Likes + p.Reposts + p.Replies + p.Quotes, p.Embedding!.Embedding))
             .ToListAsync(cancellationToken);
-        if (posts.Count < o.MinClusters * o.MinNarrativePosts)
-            throw new InvalidOperationException($"Only {posts.Count} embedded posts: too few to find narratives. Run the embed step first.");
+        // Small topics get fewer groups: each group needs MinNarrativePosts posts, and at least two groups are needed.
+        int maxK = Math.Min(o.MaxClusters, posts.Count / o.MinNarrativePosts);
+        int minK = Math.Min(o.MinClusters, maxK);
+        if (maxK < 2)
+            throw new InvalidOperationException($"Only {posts.Count} posts: too few to find narratives (at least {2 * o.MinNarrativePosts} needed). Collect another round.");
 
         var run = new PipelineRun { TopicId = topicId, Stage = PipelineStage.Narratives, StartedAt = DateTime.UtcNow, ItemsIn = posts.Count };
         db.PipelineRuns.Add(run);
@@ -73,7 +76,7 @@ public class NarrativeBuilder(PakPulseDbContext db, ILlmClient llm, IOptions<Gro
         {
             // 1-2. Group
             var vectors = VectorMath.CentreByGroup(posts.Select(p => p.Vector).ToList(), posts.Select(p => p.Language).ToList());
-            var (labels, k, silhouette) = BestKMeans(vectors, o);
+            var (labels, k, silhouette) = BestKMeans(vectors, minK, maxK, o.SilhouetteSample);
 
             // 3. Keep the groups that are big enough
             var groups = Enumerable.Range(0, posts.Count).GroupBy(i => labels[i])
@@ -147,7 +150,7 @@ public class NarrativeBuilder(PakPulseDbContext db, ILlmClient llm, IOptions<Gro
             await db.SaveChangesAsync(cancellationToken);
             await tx.CommitAsync(cancellationToken);
 
-            return new NarrativeSummary(posts.Count, o.MaxClusters - o.MinClusters + 1, k, Math.Round(silhouette, 3), narratives.Count,
+            return new NarrativeSummary(posts.Count, maxK - minK + 1, k, Math.Round(silhouette, 3), narratives.Count,
                 posts.Count - groups.Sum(g => g.Count), narratives.Select(n => $"{n.Title} ({n.PostCount})").ToList());
         }
         catch (Exception ex)
@@ -168,7 +171,7 @@ public class NarrativeBuilder(PakPulseDbContext db, ILlmClient llm, IOptions<Gro
     private sealed class Prediction { public uint PredictedLabel { get; set; } }
 
     /// <summary>Runs k-means for each k and keeps the clustering with the best silhouette score.</summary>
-    private static (int[] Labels, int K, double Silhouette) BestKMeans(float[][] vectors, NarrativeOptions o)
+    private static (int[] Labels, int K, double Silhouette) BestKMeans(float[][] vectors, int minK, int maxK, int silhouetteSample)
     {
         var ml = new MLContext(seed: 42);   // fixed seed: the same posts give the same narratives
         var schema = SchemaDefinition.Create(typeof(Row));
@@ -176,14 +179,14 @@ public class NarrativeBuilder(PakPulseDbContext db, ILlmClient llm, IOptions<Gro
         var data = ml.Data.LoadFromEnumerable(vectors.Select(v => new Row { Features = v }), schema);
 
         var random = new Random(42);   // fixed seed, like the k-means: same posts, same result
-        var sample = Enumerable.Range(0, vectors.Length).OrderBy(_ => random.Next()).Take(o.SilhouetteSample).ToArray();
+        var sample = Enumerable.Range(0, vectors.Length).OrderBy(_ => random.Next()).Take(silhouetteSample).ToArray();
         var distance = new float[sample.Length, sample.Length];
         for (int a = 0; a < sample.Length; a++)
             for (int b = 0; b < sample.Length; b++)
                 distance[a, b] = 1 - VectorMath.Dot(vectors[sample[a]], vectors[sample[b]]);
 
         (int[] Labels, int K, double Silhouette) best = ([], 0, double.MinValue);
-        for (int k = o.MinClusters; k <= Math.Min(o.MaxClusters, vectors.Length - 1); k++)
+        for (int k = minK; k <= Math.Min(maxK, vectors.Length - 1); k++)
         {
             var model = ml.Clustering.Trainers.KMeans(nameof(Row.Features), numberOfClusters: k).Fit(data);
             var labels = ml.Data.CreateEnumerable<Prediction>(model.Transform(data), reuseRowObject: false)
