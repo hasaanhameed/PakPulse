@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 
+import { saveTopic, startCollection } from "@/app/actions";
 import { PlatformIcon } from "@/components/PlatformIcon";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { ACCOUNT_CATEGORY_LABEL, KEYWORD_LANGUAGES, LANGUAGE_LABEL, PLATFORM_LABEL, PLATFORMS } from "@/lib/labels";
-import type { KeyAccount, KeywordLanguage, Platform, Topic } from "@/lib/types";
+import type { KeyAccount, KeywordLanguage, PipelineRun, Platform, Topic } from "@/lib/types";
 import styles from "./topic.module.css";
 
 const KEYWORD_HINT: Record<KeywordLanguage, string> = {
@@ -76,7 +77,19 @@ function KeywordColumn({
   );
 }
 
-type CollectState = "idle" | "confirm" | "unavailable";
+type CollectState = "idle" | "confirm" | "starting" | "started" | "failed";
+type SaveState = "unsaved" | "saving" | "saved" | "failed";
+
+const STAGE_LABEL: Record<PipelineRun["stage"], string> = {
+  collect: "Collect",
+  normalise: "Normalise",
+  clean: "Clean",
+  language_tag: "Language",
+  label: "Label",
+  embed: "Embed",
+  narratives: "Narratives",
+  brief: "Brief",
+};
 
 export function TopicForm({ topic }: { topic: Topic }) {
   const [name, setName] = useState(topic.name);
@@ -84,11 +97,20 @@ export function TopicForm({ topic }: { topic: Topic }) {
   const [keywords, setKeywords] = useState(topic.keywords);
   const [accounts, setAccounts] = useState<KeyAccount[]>(topic.accounts);
   const [newAccount, setNewAccount] = useState<KeyAccount>({ platform: "x", handle: "", category: "news" });
-  const [saved, setSaved] = useState(false);
+  const [save, setSave] = useState<SaveState>("unsaved");
   const [collect, setCollect] = useState<CollectState>("idle");
+  const [error, setError] = useState<string | undefined>();
+  const running = topic.pipeline?.running ?? false;
 
   const keywordCount = KEYWORD_LANGUAGES.reduce((a, l) => a + keywords[l].length, 0);
-  const touch = () => setSaved(false);
+  const touch = () => setSave("unsaved");
+
+  const runCollection = async () => {
+    setCollect("starting");
+    const result = await startCollection(topic.id);
+    setError(result.message);
+    setCollect(result.ok ? "started" : "failed");
+  };
 
   const addAccount = () => {
     const handle = newAccount.handle.trim();
@@ -104,9 +126,12 @@ export function TopicForm({ topic }: { topic: Topic }) {
     <div className={styles.layout}>
       <form
         className={styles.form}
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          setSaved(true);
+          setSave("saving");
+          const result = await saveTopic(topic.id, { name, description, keywords, accounts });
+          setError(result.message);
+          setSave(result.ok ? "saved" : "failed");
         }}
       >
         <section className={`panel ${styles.section}`} aria-labelledby="details-title">
@@ -266,13 +291,15 @@ export function TopicForm({ topic }: { topic: Topic }) {
         </section>
 
         <div className={styles.saveBar}>
-          <button type="submit" className="btn btn-primary">
-            Save topic
+          <button type="submit" className="btn btn-primary" disabled={save === "saving"}>
+            {save === "saving" ? "Saving…" : "Save topic"}
           </button>
           <p className="section-note" role="status">
-            {saved
-              ? "Saved in this tab only. Saving for real needs the backend API."
-              : "Changes are not saved yet."}
+            {save === "saved"
+              ? "Saved. The next collection round uses these keywords and accounts."
+              : save === "failed"
+                ? `Not saved: ${error}`
+                : "Changes are not saved yet."}
           </p>
         </div>
       </form>
@@ -299,9 +326,31 @@ export function TopicForm({ topic }: { topic: Topic }) {
           ))}
         </ol>
 
+        {topic.pipeline && topic.pipeline.runs.length > 0 && (
+          <div>
+            <h3 className="eyebrow">{running ? "Running now" : "Latest run"}</h3>
+            <ol className={styles.snapshots}>
+              {topic.pipeline.runs.slice(0, 6).map((r, i) => (
+                <li key={i} className={styles.snapshot}>
+                  <div className={styles.snapshotHead}>
+                    <span className={styles.snapshotName}>{STAGE_LABEL[r.stage] ?? r.stage}</span>
+                    <span className="tabular">
+                      {r.status === "succeeded" ? `${formatNumber(r.itemsOut ?? 0)} out` : r.status}
+                    </span>
+                  </div>
+                  <p className="section-note tabular">
+                    {formatDateTime(r.startedAt)}
+                    {r.error ? ` · ${r.error}` : ""}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+
         {collect === "idle" && (
-          <button type="button" className="btn" onClick={() => setCollect("confirm")}>
-            Collect now
+          <button type="button" className="btn" onClick={() => setCollect("confirm")} disabled={running}>
+            {running ? "Collection running…" : "Collect now"}
           </button>
         )}
         {collect === "confirm" && (
@@ -311,7 +360,7 @@ export function TopicForm({ topic }: { topic: Topic }) {
               reuse the saved rounds instead.
             </p>
             <div className={styles.confirmActions}>
-              <button type="button" className="btn btn-primary" onClick={() => setCollect("unavailable")}>
+              <button type="button" className="btn btn-primary" onClick={runCollection}>
                 Yes, collect
               </button>
               <button type="button" className="btn btn-quiet" onClick={() => setCollect("idle")}>
@@ -320,7 +369,21 @@ export function TopicForm({ topic }: { topic: Topic }) {
             </div>
           </div>
         )}
-        {collect === "unavailable" && (
+        {collect === "starting" && <p className="section-note" role="status">Starting…</p>}
+        {collect === "started" && (
+          <div className={styles.confirm} role="status">
+            <p>
+              <strong>Collection started.</strong> It runs in the background (collect, clean, label, narratives, brief)
+              and can take several minutes. Reload this page to see its progress.
+            </p>
+            <div className={styles.confirmActions}>
+              <button type="button" className="btn btn-quiet" onClick={() => setCollect("idle")}>
+                OK
+              </button>
+            </div>
+          </div>
+        )}
+        {collect === "failed" && (
           <div className={styles.error} role="alert">
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className={styles.errorIcon}>
               <path d="M8 1.5 15 14H1L8 1.5Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
@@ -329,7 +392,7 @@ export function TopicForm({ topic }: { topic: Topic }) {
             </svg>
             <div>
               <p className={styles.errorTitle}>Collection did not start</p>
-              <p>The backend API is not built yet, so nothing was collected and nothing was spent.</p>
+              <p>{error ?? "Nothing was collected and nothing was spent."}</p>
               <button type="button" className="btn btn-quiet" onClick={() => setCollect("idle")}>
                 Dismiss
               </button>
