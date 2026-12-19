@@ -19,16 +19,21 @@
   width: fit-content;
   padding: 0 8px 0 6px;
   color: var(--on-forest);
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
   text-decoration: none;
+}
+
+.brandAccent {
+  color: var(--leaf);
 }
 
 .mark {
   flex: none;
-  width: 30px;
-  height: 30px;
+  width: 36px;
+  height: 36px;
+  color: var(--leaf);
 }
 
 .nav ul {
@@ -98,9 +103,21 @@
   text-transform: uppercase;
 }
 
-.topicName {
+.topicSelect {
+  width: 100%;
+  margin: 2px 0 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--on-forest-rule);
+  border-radius: var(--radius);
+  background: var(--forest);
   color: var(--on-forest);
+  font: inherit;
   font-weight: 600;
+}
+
+.topicSelect:focus-visible {
+  outline: 2px solid var(--leaf);
+  outline-offset: 1px;
 }
 
 .topicMeta {
@@ -119,15 +136,23 @@
 
   .brand {
     padding: 0;
-    font-size: 17px;
+    font-size: 21px;
   }
 
   .mark {
-    width: 24px;
-    height: 24px;
+    width: 30px;
+    height: 30px;
   }
 
+  /* On phones keep only the topic picker */
   .topic {
+    margin-top: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .topicLabel,
+  .topicMeta {
     display: none;
   }
 

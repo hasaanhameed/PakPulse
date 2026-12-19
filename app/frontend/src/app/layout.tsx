@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, Noto_Nastaliq_Urdu } from "next/font/google";
 
 import { Sidebar } from "@/components/Sidebar";
-import { getOverview, getTopic } from "@/lib/api";
+import { getOverview, getTopic, getTopics } from "@/lib/api";
 import "./globals.css";
 import styles from "./layout.module.css";
 
@@ -35,17 +35,18 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [topic, overview] = await Promise.all([getTopic(), getOverview()]);
+  const [topic, overview, topics] = await Promise.all([getTopic(), getOverview(), getTopics()]);
 
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable} ${urdu.variable}`}>
       <body>
         <div className={styles.app}>
           <Sidebar
-            topicName={topic.name}
+            topicId={topic.id}
+            topics={topics}
             snapshotCount={topic.snapshots.length}
             postCount={overview.totals.posts}
-            lastCollectedAt={topic.snapshots[topic.snapshots.length - 1].collectedAt}
+            lastCollectedAt={topic.snapshots.at(-1)?.collectedAt ?? null}
             reviewCount={overview.totals.reviewQueue}
           />
           <main className={styles.main} id="main">

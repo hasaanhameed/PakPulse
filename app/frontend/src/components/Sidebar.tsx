@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useTransition } from "react";
 
+import { selectTopic } from "@/app/actions";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { LogoMark } from "./LogoMark";
 import { NavIcon, type NavIconName } from "./NavIcon";
@@ -18,22 +20,35 @@ const NAV: { href: string; label: string; icon: NavIconName; countKey?: "review"
 ];
 
 interface SidebarProps {
-  topicName: string;
+  topicId: string;
+  topics: { id: string; name: string }[];
   snapshotCount: number;
   postCount: number;
-  lastCollectedAt: string;
+  /** Null until the topic's first full collection round. */
+  lastCollectedAt: string | null;
   reviewCount: number;
 }
 
-export function Sidebar({ topicName, snapshotCount, postCount, lastCollectedAt, reviewCount }: SidebarProps) {
+export function Sidebar({ topicId, topics, snapshotCount, postCount, lastCollectedAt, reviewCount }: SidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [switching, startSwitch] = useTransition();
+
+  // Saves the choice in a cookie (Server Action), then opens the overview: other pages may belong to the old topic.
+  const switchTopic = (id: string) =>
+    startSwitch(async () => {
+      await selectTopic(id);
+      router.push("/");
+    });
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
   return (
     <aside className={styles.sidebar}>
       <Link href="/" className={styles.brand}>
         <LogoMark className={styles.mark} />
-        <span>PakPulse</span>
+        <span>
+          Pak<span className={styles.brandAccent}>Pulse</span>
+        </span>
       </Link>
 
       <nav aria-label="Main" className={styles.nav}>
@@ -59,12 +74,28 @@ export function Sidebar({ topicName, snapshotCount, postCount, lastCollectedAt, 
       </nav>
 
       <div className={styles.topic}>
-        <span className={styles.topicLabel}>Topic</span>
-        <span className={styles.topicName}>{topicName}</span>
+        <label className={styles.topicLabel} htmlFor="topic-select">
+          Topic
+        </label>
+        <select
+          id="topic-select"
+          className={styles.topicSelect}
+          value={topicId}
+          disabled={switching}
+          onChange={(e) => switchTopic(e.target.value)}
+        >
+          {topics.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
         <span className={`${styles.topicMeta} tabular`}>
           {snapshotCount} rounds · {formatNumber(postCount)} posts
         </span>
-        <span className={`${styles.topicMeta} tabular`}>Last collected {formatDateTime(lastCollectedAt)}</span>
+        <span className={`${styles.topicMeta} tabular`}>
+          {lastCollectedAt ? `Last collected ${formatDateTime(lastCollectedAt)}` : "Not collected yet"}
+        </span>
       </div>
     </aside>
   );

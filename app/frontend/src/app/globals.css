@@ -6,6 +6,7 @@
   --forest: #173a2a; /* Forest night: text, sidebar */
   --pine: #2d5a43; /* Pine: buttons, selected states */
   --moss: #4f7552; /* Moss: single-series bars, meters */
+  --leaf: #9ed9a8; /* Leaf: the logo's accent on Forest night only */
 
   /* Derived from the brand palette */
   --card: #f6f0e3; /* lighter linen for panels */
