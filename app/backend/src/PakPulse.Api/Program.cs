@@ -7,6 +7,8 @@ using PakPulse.Infrastructure;
 using PakPulse.Infrastructure.Cleaning;
 using PakPulse.Infrastructure.Collection;
 using PakPulse.Infrastructure.Data;
+using PakPulse.Infrastructure.Labelling;
+using PakPulse.Infrastructure.Llm;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,6 +16,10 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("PakPulse")
     ?? throw new InvalidOperationException("Connection string 'PakPulse' is missing. Set it with dotnet user-secrets.");
 builder.Services.AddInfrastructure(connectionString);   // register the database (DI)
+
+// Options pattern: copy config sections into typed settings classes. Groq:ApiKey comes from user secrets.
+builder.Services.Configure<GroqOptions>(builder.Configuration.GetSection("Groq"));
+builder.Services.Configure<LabellingOptions>(builder.Configuration.GetSection("Labelling"));
 
 // Enums travel as snake_case text in JSON, the same as in the database: Language.RomanUr <-> "roman_ur".
 builder.Services.ConfigureHttpJsonOptions(o =>
@@ -74,6 +80,25 @@ app.MapPost("/topics/{topicId:long}/clean", async (long topicId, PostCleaner cle
     catch (KeyNotFoundException e)
     {
         return Results.NotFound(e.Message);
+    }
+});
+
+// ----- Labelling -----
+
+// Labels clean posts that have no label yet. test=true marks a trial run (start with ~100 posts).
+app.MapPost("/topics/{topicId:long}/label", async (long topicId, PostLabeller labeller, int maxPosts = 100, bool test = true) =>
+{
+    try
+    {
+        return Results.Ok(await labeller.RunAsync(topicId, maxPosts, test));
+    }
+    catch (KeyNotFoundException e)
+    {
+        return Results.NotFound(e.Message);
+    }
+    catch (HttpRequestException e)
+    {
+        return Results.Problem(e.Message, statusCode: StatusCodes.Status502BadGateway);
     }
 });
 
