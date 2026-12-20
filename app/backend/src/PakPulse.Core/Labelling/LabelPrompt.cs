@@ -24,7 +24,7 @@ public sealed record ModelLabel(
 /// </summary>
 public static class LabelPrompt
 {
-    public const string Version = "label-v3";
+    public const string Version = "label-v4";
 
     public static string SystemPrompt(string topicName, string? topicDescription) => $"""
         You label social media posts from Pakistan for a public opinion study. Posts are in English, Urdu (Urdu script),
@@ -56,6 +56,9 @@ public static class LabelPrompt
         - rationale: at most 15 English words saying why.
 
         If a post replies to or quotes another post, the other post is given as context. Label only the post itself.
+        YouTube comments come with their video's title and channel as context (and, for a reply, the comment it answers).
+        Judge the comment's stance toward the topic, not toward the video: a comment agreeing with a video that criticises
+        the topic is critical, and one pushing back on it is supportive. A comment with no link to the topic is off_topic.
         Return one label for every post number.
         """;
 
@@ -66,7 +69,7 @@ public static class LabelPrompt
         {
             sb.Append('[').Append(p.Number).Append("] ").AppendLine(OneLine(p.Text));
             if (!string.IsNullOrWhiteSpace(p.ParentText))
-                sb.Append("    (context, replying to or quoting: ").Append(OneLine(p.ParentText)).AppendLine(")");
+                sb.Append("    (context: ").Append(OneLine(p.ParentText)).AppendLine(")");
         }
         return sb.ToString();
     }

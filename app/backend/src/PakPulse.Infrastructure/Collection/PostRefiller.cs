@@ -16,14 +16,13 @@ public sealed record RefillSummary(int Empty, int Filled, decimal CostUsd);
 /// dropped as "no_text": looks them up by link, fills in text, date, author and engagement, and sets them back to "new"
 /// so cleaning, labelling and the rest pick them up. The raw copy in raw_posts is left as it was received.
 /// </summary>
-public class PostRefiller(PakPulseDbContext db, ISourceCollector collector, IConfiguration config)
+public class PostRefiller(PakPulseDbContext db, ApifyXCollector apify, IConfiguration config)
 {
     public async Task<RefillSummary> RunAsync(long topicId, CancellationToken cancellationToken = default)
     {
-        if (collector is not ApifyXCollector apify) throw new InvalidOperationException("Refilling needs the Apify X collector.");
-
+        // X only: the empty search results are a lance_api quirk; YouTube comments always come with their text.
         var empty = await db.Posts
-            .Where(p => p.TopicId == topicId && p.Status == PostStatus.Dropped && p.DropReason == "no_text" && p.Url != null)
+            .Where(p => p.TopicId == topicId && p.Platform == Platform.X && p.Status == PostStatus.Dropped && p.DropReason == "no_text" && p.Url != null)
             .ToListAsync(cancellationToken);
         // Recorded as a collecting step even when there is nothing to fill in, so the dashboard's timeline sees the run start.
         var run = new PipelineRun { TopicId = topicId, Stage = PipelineStage.Collect, StartedAt = DateTime.UtcNow, ItemsIn = empty.Count };

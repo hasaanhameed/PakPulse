@@ -7,5 +7,8 @@ public enum RawSource
     Apify,
     TwitterapiIo,
     ThreadsApi,
-    Custom
+    Custom,
+
+    /// <summary>The official YouTube Data API v3 (stored as "youtube_api").</summary>
+    YoutubeApi
 }

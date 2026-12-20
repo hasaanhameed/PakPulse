@@ -32,6 +32,7 @@ builder.Services.PostConfigure<LlmOptions>(o =>
     if (string.IsNullOrWhiteSpace(o.ApiKey)) o.ApiKey = builder.Configuration[$"{o.Provider}:ApiKey"] ?? "";
 });
 builder.Services.Configure<ApifyOptions>(builder.Configuration.GetSection("Apify"));   // Apify:Token from user secrets
+builder.Services.Configure<YouTubeOptions>(builder.Configuration.GetSection("YouTube"));   // YouTube:ApiKey from user secrets
 builder.Services.Configure<LabellingOptions>(builder.Configuration.GetSection("Labelling"));
 builder.Services.Configure<EmbeddingOptions>(builder.Configuration.GetSection("Embeddings"));
 builder.Services.Configure<NarrativeOptions>(builder.Configuration.GetSection("Narratives"));

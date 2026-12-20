@@ -58,12 +58,22 @@ public static class DependencyInjection
             http.Timeout = TimeSpan.FromMinutes(3);
         });
 
-        // The X source (D-015: one class per source; swapping provider means changing this registration).
-        services.AddHttpClient<ISourceCollector, ApifyXCollector>(http =>
+        // The sources (D-015: one class per source). Each is registered as itself (PostRefiller needs the X one) and as an
+        // ISourceCollector; CollectionRunner asks for IEnumerable<ISourceCollector> and gets them all, in this order.
+        services.AddHttpClient<ApifyXCollector>(http =>
         {
             http.BaseAddress = new Uri("https://api.apify.com/v2/");
             http.Timeout = TimeSpan.FromMinutes(2);   // per call; a run is waited for in 60-second checks
         });
+        services.AddTransient<ISourceCollector>(s => s.GetRequiredService<ApifyXCollector>());
+
+        // YouTube comments (D-030): the official YouTube Data API v3. Skipped while YouTube:ApiKey is not set.
+        services.AddHttpClient<YouTubeCommentCollector>(http =>
+        {
+            http.BaseAddress = new Uri("https://www.googleapis.com/youtube/v3/");
+            http.Timeout = TimeSpan.FromSeconds(60);
+        });
+        services.AddTransient<ISourceCollector>(s => s.GetRequiredService<YouTubeCommentCollector>());
 
         return services;
     }

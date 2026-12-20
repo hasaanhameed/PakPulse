@@ -39,9 +39,9 @@ public class TopicEditor(PakPulseDbContext db)
         var accounts = new List<TopicAccount>();
         foreach (var a in input.Accounts)
         {
-            // PakPulse collects from X only (Instagram and Threads were dropped on 2026-12-20).
-            if (!Labels.TryParse(a.Platform, out Platform platform) || platform != Platform.X)
-                throw new ArgumentException($"Key accounts must be X accounts, not \"{a.Platform}\".");
+            // PakPulse collects from X and YouTube (Instagram and Threads were dropped on 2026-12-20; YouTube added, D-030).
+            if (!Labels.TryParse(a.Platform, out Platform platform) || platform is not (Platform.X or Platform.Youtube))
+                throw new ArgumentException($"Key accounts must be X accounts or YouTube channels, not \"{a.Platform}\".");
             if (!Labels.TryParse(a.Category, out AccountCategory category)) throw new ArgumentException($"Unknown account type \"{a.Category}\".");
             var handle = a.Handle.Trim().TrimStart('@');
             if (handle.Length == 0 || accounts.Any(x => x.Platform == platform && x.Handle.Equals(handle, StringComparison.OrdinalIgnoreCase))) continue;
