@@ -169,3 +169,39 @@ export interface PostFilters {
   sort?: "newest" | "engagement" | "confidence";
   page?: number;
 }
+
+/** One pipeline run for the Logs page (GET /topics/{id}/logs): the steps of one "Collect now" or resume, in order. */
+export interface RunLog {
+  id: string;
+  /** collect: new posts; refill: filled in posts that came without text; resume: started at a later step. */
+  kind: "collect" | "refill" | "resume";
+  status: "running" | "failed" | "succeeded";
+  isTest: boolean;
+  startedAt: string;
+  finishedAt: string | null;
+  steps: (Pick<PipelineRun, "stage" | "status" | "startedAt" | "finishedAt" | "itemsIn" | "itemsOut" | "error"> & {
+    costUsd: number;
+    costPkr: number;
+  })[];
+  costUsd: number;
+  costPkr: number;
+  /** What the run's collection round brought in; null for refills and resumes. */
+  round: {
+    number: number;
+    collected: number;
+    bySource: Partial<Record<Platform, number>>;
+    /** A source that failed while the others worked, e.g. "Youtube failed: …". */
+    sourceFailures: string[];
+    /** Cleaned, labelled posts seen in this round, off-topic included. */
+    posts: number;
+    stance: Record<Stance | "off_topic", number>;
+    sentiment: Record<Sentiment | "mixed", number>;
+    /** Those posts' ids. */
+    postIds: string[];
+  } | null;
+  briefId: string | null;
+  briefDate: string | null;
+  /** The labelling prompt version and AI model used, if the run labelled posts. */
+  labelPrompt: string | null;
+  model: string | null;
+}

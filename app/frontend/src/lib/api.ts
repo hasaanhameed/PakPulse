@@ -14,6 +14,7 @@ import type {
   Overview,
   Post,
   PostFilters,
+  RunLog,
   Topic,
 } from "./types";
 
@@ -163,6 +164,14 @@ export async function getBriefsCiting(postId: string): Promise<Pick<Brief, "id" 
 /** Posts with at least one label below the review threshold, least certain first. */
 export async function getReviewQueue(): Promise<Post[]> {
   return (await loadData()).posts.filter(isLowConfidence).sort((a, b) => lowestConfidence(a) - lowestConfidence(b));
+}
+
+/** The topic's pipeline runs, newest first, for the Logs page. */
+export async function getRunLogs(): Promise<RunLog[]> {
+  const { id } = await getTopic();
+  const res = await get(`${API_URL}/topics/${encodeURIComponent(id)}/logs`);
+  if (!res.ok) throw new Error(`The backend answered ${res.status} for /topics/${id}/logs.`);
+  return res.json();
 }
 
 type SearchParams = Record<string, string | string[] | undefined>;

@@ -1,0 +1,338 @@
+/* Stance round by round: one bar per collection round, oldest at the top. */
+.trend {
+  margin-bottom: 24px;
+}
+
+.trendHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-bottom: 14px;
+}
+
+.trendRows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.trendRows li {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 80px;
+  gap: 14px;
+  align-items: center;
+}
+
+.trendLabel {
+  color: var(--forest);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.trendLabel[aria-current] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.trendCount {
+  color: var(--sage);
+  font-size: 13px;
+  text-align: right;
+}
+
+/* The rounds on the left, the picked round and its posts on the right. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.side {
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Failed attempts that collected nothing: one closed line under the rounds. */
+.dead {
+  padding: 0 4px;
+  color: var(--sage);
+  font-size: 13px;
+}
+
+.dead summary {
+  cursor: pointer;
+}
+
+.dead ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.list li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 16px;
+  color: var(--forest);
+  text-decoration: none;
+}
+
+.row:hover {
+  background: var(--highlight);
+}
+
+.row[aria-current] {
+  background: var(--highlight);
+  box-shadow: inset 3px 0 0 var(--pine);
+}
+
+.rowTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rowTitle {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.rowMeta {
+  color: var(--sage);
+  font-size: 13px;
+}
+
+.test {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-sm);
+  color: var(--sage);
+  font-size: 11px;
+  font-weight: 500;
+  vertical-align: 2px;
+}
+
+.status {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.status[data-status="succeeded"] {
+  background: var(--moss);
+  color: var(--linen);
+}
+
+.status[data-status="failed"] {
+  background: var(--chilli);
+  color: var(--linen);
+}
+
+.status[data-status="partial"] {
+  background: var(--haldi);
+  color: var(--linen);
+}
+
+.status[data-status="running"] {
+  background: var(--indus);
+  color: var(--linen);
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.detailHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.detailTitle {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+/* Key numbers in a row: posts collected, per platform, cost. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 40px;
+}
+
+.facts dt {
+  color: var(--sage);
+  font-size: 12px;
+}
+
+.facts dd {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.stance {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.warning {
+  padding: 8px 12px;
+  border-left: 3px solid var(--chilli);
+  background: var(--highlight);
+  font-size: 13px;
+}
+
+.postsHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 6px;
+}
+
+.tabs {
+  display: flex;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.tabs a {
+  padding: 5px 12px;
+  color: var(--sage);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tabs a + a {
+  border-left: 1px solid var(--rule-strong);
+}
+
+.tabs a[aria-current] {
+  background: var(--forest);
+  color: var(--linen);
+}
+
+.posts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.pager {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 16px;
+}
+
+/* The pipeline's steps, closed by default: for checking what ran, not for reading the round. */
+.processing summary {
+  color: var(--sage);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.processing[open] summary {
+  margin-bottom: 14px;
+}
+
+.runBlock + .runBlock {
+  margin-top: 14px;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  margin: 6px 0 10px;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 70px 90px;
+  gap: 12px;
+  padding: 5px 0 5px 14px;
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+  position: relative;
+}
+
+.step span:not(:first-child) {
+  text-align: right;
+}
+
+.step::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 11px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--moss);
+}
+
+.step[data-status="failed"]::before,
+.step[data-status="stopped_budget"]::before {
+  background: var(--chilli);
+}
+
+.step[data-status="running"]::before {
+  background: var(--indus);
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .side {
+    position: static;
+  }
+
+  .trendRows li {
+    grid-template-columns: 130px minmax(0, 1fr) 70px;
+  }
+}

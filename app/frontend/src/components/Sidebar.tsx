@@ -16,6 +16,7 @@ const NAV: { href: string; label: string; icon: NavIconName; countKey?: "review"
   { href: "/posts", label: "Posts", icon: "posts" },
   { href: "/brief", label: "Daily brief", icon: "brief" },
   { href: "/review", label: "Review queue", icon: "review", countKey: "review" },
+  { href: "/logs", label: "Logs", icon: "logs" },
   { href: "/topic", label: "Topic setup", icon: "topic" },
 ];
 
