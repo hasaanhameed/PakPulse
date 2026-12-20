@@ -29,6 +29,7 @@ The dashboard is for **PR analysts** who need to understand quickly and reliably
 - **Show confidence visibly.** Labels show their confidence score, and low-confidence items stand out ([D-013](../../docs/DECISIONS.md#d-013-confidence-score-on-every-label)).
 - **Multilingual text:** render Urdu script right-to-left alongside English and Roman Urdu, including in mixed lists.
 - **Aggregate, not individual.** No screens that profile or track individual people ([Architecture → Ethical boundary](../../docs/ARCHITECTURE.md#ethical-boundary)).
+- **Errors in everyday words.** Say what happened and what to do ("PakPulse isn't responding right now. Please try again in a moment."), never status codes, stack traces, URLs or words like "backend" (Hasaan's call, 2026-12-20). The technical details go to the server log; `problem()` in `src/app/actions.ts` does this for every save.
 
 ## Look and feel: the Forest frame
 
