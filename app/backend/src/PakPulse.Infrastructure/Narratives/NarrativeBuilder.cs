@@ -46,7 +46,7 @@ public sealed record NarrativeSummary(int Posts, int ClustersTried, int ChosenCl
 /// 4. marks each narrative's most-engaged posts with the DAA top-K heap, and names it with the stronger LLM from its most typical posts;
 /// 5. works out each narrative's share of posts in the latest and previous collection rounds, and its growth.
 /// </summary>
-public class NarrativeBuilder(PakPulseDbContext db, ILlmClient llm, IOptions<GroqOptions> groq, IOptions<NarrativeOptions> options, IConfiguration config)
+public class NarrativeBuilder(PakPulseDbContext db, ILlmClient llm, IOptions<LlmOptions> llmOptions, IOptions<NarrativeOptions> options, IConfiguration config)
 {
     private const float EmergingGrowth = 1.5f;   // a narrative whose share grows by half or more is flagged as emerging
 
@@ -231,7 +231,7 @@ public class NarrativeBuilder(PakPulseDbContext db, ILlmClient llm, IOptions<Gro
         Service = SpendService.LlmBrief,   // the stronger model's spend: narratives and the brief
         Units = result.InputTokens + result.OutputTokens,
         UnitType = "tokens",
-        CostUsd = groq.Value.EstimateCostUsd(result),
+        CostUsd = llmOptions.Value.EstimateCostUsd(result),
         UsdToPkrRate = decimal.TryParse(config["Budget:UsdToPkrRate"], CultureInfo.InvariantCulture, out var rate) ? rate : 278m,
     });
 }

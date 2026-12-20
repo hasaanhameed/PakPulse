@@ -24,7 +24,7 @@ public sealed record BriefSummary(long BriefId, DateOnly Date, int Claims, int D
 /// A claim citing nothing valid is dropped. Posts are sent without authors (aggregate analysis only).
 /// One brief per topic per day: running it again replaces that day's brief.
 /// </summary>
-public partial class BriefWriter(PakPulseDbContext db, ILlmClient llm, IOptions<GroqOptions> groq, IConfiguration config)
+public partial class BriefWriter(PakPulseDbContext db, ILlmClient llm, IOptions<LlmOptions> llmOptions, IConfiguration config)
 {
     private const int ExamplesPerNarrative = 3;
     private const int MostEngagedPosts = 6;
@@ -122,7 +122,7 @@ public partial class BriefWriter(PakPulseDbContext db, ILlmClient llm, IOptions<
                 Service = SpendService.LlmBrief,
                 Units = result.InputTokens + result.OutputTokens,
                 UnitType = "tokens",
-                CostUsd = groq.Value.EstimateCostUsd(result),
+                CostUsd = llmOptions.Value.EstimateCostUsd(result),
                 UsdToPkrRate = decimal.TryParse(config["Budget:UsdToPkrRate"], CultureInfo.InvariantCulture, out var rate) ? rate : 278m,
             });
             run.Status = PipelineStatus.Succeeded;

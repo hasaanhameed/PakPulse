@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using PakPulse.Core.Collection;
 using PakPulse.Core.Embeddings;
 using PakPulse.Core.Labelling;
@@ -49,10 +50,11 @@ public static class DependencyInjection
         // Singleton: one copy of the 470 MB embedding model for the whole app, loaded on first use.
         services.AddSingleton<IEmbedder, E5Embedder>();
 
-        // The LLM provider (D-012). AddHttpClient gives GroqClient a managed HttpClient (IHttpClientFactory).
-        services.AddHttpClient<ILlmClient, GroqClient>(http =>
+        // The LLM provider (D-012, D-029): an OpenAI-compatible API, OpenRouter by default (Llm:BaseUrl).
+        // AddHttpClient gives LlmClient a managed HttpClient (IHttpClientFactory).
+        services.AddHttpClient<ILlmClient, LlmClient>((provider, http) =>
         {
-            http.BaseAddress = new Uri("https://api.groq.com/openai/v1/");
+            http.BaseAddress = new Uri(provider.GetRequiredService<IOptions<LlmOptions>>().Value.BaseUrl);
             http.Timeout = TimeSpan.FromMinutes(3);
         });
 

@@ -24,8 +24,13 @@ var connectionString = builder.Configuration.GetConnectionString("PakPulse")
     ?? throw new InvalidOperationException("Connection string 'PakPulse' is missing. Set it with dotnet user-secrets.");
 builder.Services.AddInfrastructure(connectionString);   // register the database and services (DI)
 
-// Options pattern: copy config sections into typed settings classes. Groq:ApiKey comes from user secrets.
-builder.Services.Configure<GroqOptions>(builder.Configuration.GetSection("Groq"));
+// Options pattern: copy config sections into typed settings classes. The AI service's key comes from user secrets
+// under its own name ("OpenRouter:ApiKey"); PostConfigure copies it in after the "Llm" section is read.
+builder.Services.Configure<LlmOptions>(builder.Configuration.GetSection("Llm"));
+builder.Services.PostConfigure<LlmOptions>(o =>
+{
+    if (string.IsNullOrWhiteSpace(o.ApiKey)) o.ApiKey = builder.Configuration[$"{o.Provider}:ApiKey"] ?? "";
+});
 builder.Services.Configure<ApifyOptions>(builder.Configuration.GetSection("Apify"));   // Apify:Token from user secrets
 builder.Services.Configure<LabellingOptions>(builder.Configuration.GetSection("Labelling"));
 builder.Services.Configure<EmbeddingOptions>(builder.Configuration.GetSection("Embeddings"));

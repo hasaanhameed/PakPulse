@@ -37,7 +37,7 @@ public sealed record LabellingSummary(
 /// each with a confidence (D-013). Posts are packed into requests with First Fit Decreasing bin packing (DAA project),
 /// so fewer requests are sent. Each batch is saved as soon as it is labelled, so a failure keeps the work done so far.
 /// </summary>
-public class PostLabeller(PakPulseDbContext db, ILlmClient llm, IOptions<GroqOptions> groq, IOptions<LabellingOptions> options, IConfiguration config)
+public class PostLabeller(PakPulseDbContext db, ILlmClient llm, IOptions<LlmOptions> llmOptions, IOptions<LabellingOptions> options, IConfiguration config)
 {
     public async Task<LabellingSummary> RunAsync(long topicId, int maxPosts, bool isTestRun, CancellationToken cancellationToken = default)
     {
@@ -62,7 +62,7 @@ public class PostLabeller(PakPulseDbContext db, ILlmClient llm, IOptions<GroqOpt
 
         var systemPrompt = LabelPrompt.SystemPrompt(topic.Name, topic.Description);
         int labelled = 0, review = 0, inputTokens = 0, outputTokens = 0;
-        string model = groq.Value.Model;
+        string model = llmOptions.Value.Model;
 
         try
         {
@@ -162,7 +162,7 @@ public class PostLabeller(PakPulseDbContext db, ILlmClient llm, IOptions<GroqOpt
     }.OfType<string>());
 
     private decimal EstimateCost(int input, int output) =>
-        (input * groq.Value.InputUsdPerMillion + output * groq.Value.OutputUsdPerMillion) / 1_000_000m;
+        (input * llmOptions.Value.InputUsdPerMillion + output * llmOptions.Value.OutputUsdPerMillion) / 1_000_000m;
 
     private void AddSpend(PipelineRun run, int input, int output, decimal cost)
     {
