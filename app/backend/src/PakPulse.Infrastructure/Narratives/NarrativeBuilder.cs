@@ -155,7 +155,10 @@ public class NarrativeBuilder(PakPulseDbContext db, ILlmClient llm, IOptions<Llm
         }
         catch (Exception ex)
         {
-            var spend = db.ChangeTracker.Entries<SpendEntry>().Select(e => e.Entity).ToList();   // naming calls already paid for
+            // Naming calls already paid for: only this step's unsaved ones. In a full pipeline the context also tracks
+            // earlier steps' saved spend entries; re-adding those (and the runs they point to) broke the save with a
+            // duplicate key and left this step "running" (seen 2026-12-20).
+            var spend = db.ChangeTracker.Entries<SpendEntry>().Where(e => e.State == EntityState.Added).Select(e => e.Entity).ToList();
             db.ChangeTracker.Clear();
             db.Attach(run);
             db.SpendEntries.AddRange(spend.Select(e => { e.Id = 0; return e; }));
