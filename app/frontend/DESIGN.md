@@ -21,7 +21,7 @@ The dashboard is for **PR analysts** who need to understand quickly and reliably
 | **Narratives** | Top and fast-growing narratives, each with sample posts. |
 | **Daily brief** | The AI-written brief, with every claim linking to its source posts. |
 | **Review queue** | Low-confidence labels for an analyst to confirm or correct ([Flow → Human review loop](../../docs/FLOW.md#human-review-loop)). |
-| **Logs** | The topic's collection rounds (`GET /topics/{id}/logs`): stance round by round, then every round newest first with its status, cost and posts by platform. Picking a round shows how many posts it collected from X and YouTube, its cost, its stance and the change since the previous round, and **the posts themselves** (most engaged first, filterable by stance, 10 a page; off-topic left out as elsewhere). "Fill in" and "resume" runs count as part of the round before them; the pipeline's steps sit in a closed **Processing details** section. |
+| **Logs** | The topic's collection rounds (`GET /topics/{id}/logs`), with an **All platforms / X / YouTube** filter at the top that narrows the rounds, the stance and the posts to one platform (the cost stays the whole round's): stance round by round, then every round newest first with its status, cost and posts by platform. Picking a round shows how many posts it collected from X and YouTube, its cost, its stance and the change since the previous round, and **the posts themselves** (most engaged first, filterable by stance, 10 a page; off-topic left out as elsewhere). "Fill in" and "resume" runs count as part of the round before them; the pipeline's steps sit in a closed **Processing details** section. |
 
 ## Design principles
 
