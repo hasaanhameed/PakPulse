@@ -33,7 +33,7 @@
 
 ### lance_api quirks (all handled in code)
 
-1. **19 posts per keyword per round** on Apify's free plan (800 on paid plans). A round can't pass ~19 × keywords. More data means more rounds.
+1. **19 posts per keyword per round** on Apify's free plan (800 on paid plans). A round can't pass ~19 × (keywords + accounts), so the Topic setup slider (up to 1,000) only helps with more keywords or a paid plan; the page says so. More data means more rounds.
 2. **About half the English search results come back empty**: a tweet id and link but `text: null`, no date, no likes. Urdu and Roman Urdu searches didn't have this. Looking the tweet up by its link returns it in full, so `ApifyXCollector` fills empties in after every search.
 3. **Per-minute limit on the free tier** (`FREE_USER_MINUTE_LIMIT`, "Too many requests were started in a short time"). Lookups go in batches of 20 and the refused ones are retried after a minute (up to three rounds). Refused lookups cost nothing.
 4. **A search that finds nothing still writes one blank row** (`tweetId: ""`). Both parsers skip rows with an empty id. (Before the fix, 4 blank "posts" got into the database; they were deleted.)
