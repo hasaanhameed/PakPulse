@@ -32,25 +32,6 @@
   letter-spacing: -0.03em;
 }
 
-.platforms {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  flex-grow: 1;
-  margin-bottom: 6px;
-  color: var(--on-forest-soft);
-}
-
-.platforms li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.platforms :global(.tabular) {
-  color: var(--on-forest);
-}
-
 /* Key figures: each figure gets the shape that suits it, not four identical boxes. */
 .figures {
   display: flex;

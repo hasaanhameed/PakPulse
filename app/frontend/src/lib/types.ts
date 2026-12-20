@@ -1,7 +1,8 @@
 // Shapes the dashboard gets from the backend API (GET /dashboard, built by DashboardReader in the backend).
 // Label values are the database's codes, e.g. "roman_ur". Collection rounds are called snapshots here.
 
-export type Platform = "x" | "instagram" | "threads";
+/** PakPulse collects from X only (Instagram and Threads were dropped on 2026-12-20). */
+export type Platform = "x";
 /** `roman_ur` is Roman Urdu (Urdu written in Latin script); `mixed` is a post that mixes languages. */
 export type Language = "en" | "ur" | "roman_ur" | "mixed" | "other";
 /** Keywords are only in these three. */
@@ -30,7 +31,8 @@ export interface Post {
   platform: Platform;
   language: Language;
   text: string;
-  postedAt: string;
+  /** Null when the source didn't give a date. */
+  postedAt: string | null;
   snapshotId: string;
   narrativeId: string | null;
   engagement: { likes: number; reposts: number; replies: number };
@@ -50,7 +52,6 @@ export interface Snapshot {
   windowStart: string;
   posts: number;
   byStance: StanceCounts;
-  byPlatform: Record<Platform, number>;
 }
 
 export interface KeyAccount {
@@ -122,7 +123,6 @@ export interface Overview {
     reviewQueue: number;
   };
   stanceByLanguage: Record<Language, StanceCounts>;
-  stanceByPlatform: Record<Platform, StanceCounts>;
   volume: VolumeBin[];
 }
 
@@ -151,7 +151,6 @@ export interface PostFilters {
   sentiment?: Sentiment;
   emotion?: Emotion;
   language?: Language;
-  platform?: Platform;
   sarcasm?: "likely" | "unlikely";
   confidence?: "low";
   narrative?: string;

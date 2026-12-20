@@ -31,7 +31,7 @@ const urdu = Noto_Nastaliq_Urdu({
 
 export const metadata: Metadata = {
   title: { default: "PakPulse", template: "%s · PakPulse" },
-  description: "Narrative and sentiment monitoring across X, Instagram and Threads.",
+  description: "Narrative and sentiment monitoring of posts on X.",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

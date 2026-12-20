@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 
 import { API_URL, POSTS_PER_PAGE, TOPIC_COOKIE, TOPIC_ID } from "./config";
-import { EMOTIONS, LANGUAGES, PLATFORMS, SENTIMENTS, STANCES } from "./labels";
+import { EMOTIONS, LANGUAGES, SENTIMENTS, STANCES } from "./labels";
 import { engagementOf, isLowConfidence, lowestConfidence } from "./post-utils";
 import type {
   Brief,
@@ -105,7 +105,6 @@ function matches(post: Post, f: PostFilters): boolean {
   if (f.sentiment && post.labels.sentiment.value !== f.sentiment) return false;
   if (f.emotion && post.labels.emotion.value !== f.emotion) return false;
   if (f.language && post.language !== f.language) return false;
-  if (f.platform && post.platform !== f.platform) return false;
   if (f.sarcasm && post.labels.sarcasm.value !== (f.sarcasm === "likely")) return false;
   if (f.confidence === "low" && !isLowConfidence(post)) return false;
   if (f.narrative && post.narrativeId !== f.narrative) return false;
@@ -118,7 +117,7 @@ export async function getPosts(
   const sorted = (await loadData()).posts.filter((p) => matches(p, filters)).sort((a, b) => {
     if (filters.sort === "engagement") return engagementOf(b) - engagementOf(a);
     if (filters.sort === "confidence") return lowestConfidence(a) - lowestConfidence(b);
-    return b.postedAt.localeCompare(a.postedAt);
+    return (b.postedAt ?? "").localeCompare(a.postedAt ?? ""); // posts without a date go last
   });
   const pages = Math.max(1, Math.ceil(sorted.length / POSTS_PER_PAGE));
   const page = Math.min(Math.max(1, filters.page ?? 1), pages);
@@ -183,7 +182,6 @@ export function parsePostFilters(sp: SearchParams): PostFilters {
     sentiment: pick(sp.sentiment, SENTIMENTS),
     emotion: pick(sp.emotion, EMOTIONS),
     language: pick(sp.language, LANGUAGES),
-    platform: pick(sp.platform, PLATFORMS),
     sarcasm: pick(sp.sarcasm, ["likely", "unlikely"] as const),
     confidence: pick(sp.confidence, ["low"] as const),
     narrative: narrative?.trim() || undefined, // an unknown id simply matches no posts

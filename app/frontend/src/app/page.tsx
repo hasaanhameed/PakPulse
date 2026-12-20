@@ -2,7 +2,6 @@ import Link from "next/link";
 
 import { InfoTip } from "@/components/InfoTip";
 import { PageHeader } from "@/components/PageHeader";
-import { PlatformIcon } from "@/components/PlatformIcon";
 import { PostCard } from "@/components/PostCard";
 import { Legend, ProportionBar } from "@/components/ProportionBar";
 import { PulseChart } from "@/components/PulseChart";
@@ -16,8 +15,6 @@ import {
   EMOTIONS,
   LANGUAGE_LABEL,
   LANGUAGES,
-  PLATFORM_LABEL,
-  PLATFORMS,
   STANCES,
 } from "@/lib/labels";
 import { postsHref } from "@/lib/post-utils";
@@ -67,7 +64,7 @@ export default async function OverviewPage() {
 
   const last = rounds[rounds.length - 1];
   const prev = rounds[rounds.length - 2] ?? last;
-  const criticalShare = (s: (typeof rounds)[number]) => s.byStance.critical / s.posts;
+  const criticalShare = (s: (typeof rounds)[number]) => (s.posts ? s.byStance.critical / s.posts : 0);
   const criticalChange = Math.round((criticalShare(last) - criticalShare(prev)) * 100);
   const mood = sentimentSegments(totals.sentiment);
   const maxEmotion = Math.max(...EMOTIONS.map((e) => totals.emotion[e]));
@@ -98,15 +95,6 @@ export default async function OverviewPage() {
             <p className={styles.pulseLabel}>Posts analysed</p>
             <p className={`${styles.pulseValue} tabular`}>{formatNumber(totals.posts)}</p>
           </div>
-          <ul className={styles.platforms}>
-            {PLATFORMS.map((p) => (
-              <li key={p}>
-                <PlatformIcon platform={p} size={16} />
-                {PLATFORM_LABEL[p]}
-                <span className="tabular">{formatNumber(rounds.reduce((a, s) => a + s.byPlatform[p], 0))}</span>
-              </li>
-            ))}
-          </ul>
           <InfoTip topic="this chart">
             Posts per 6-hour window. Each round holds the posts made since the previous round. Times in PKT.
           </InfoTip>
@@ -198,7 +186,7 @@ export default async function OverviewPage() {
           <Legend segments={stanceSegments(totals.stance)} />
 
           <div className={styles.rows}>
-            <h3 className="eyebrow">Critical share by language and platform</h3>
+            <h3 className="eyebrow">Critical share by language</h3>
             {LANGUAGES.map((l) => {
               const counts = overview.stanceByLanguage[l];
               const n = STANCES.reduce((a, s) => a + counts[s], 0);
@@ -207,19 +195,6 @@ export default async function OverviewPage() {
                 <div key={l} className={styles.row}>
                   <span className={styles.rowLabel}>{LANGUAGE_LABEL[l]}</span>
                   <ProportionBar segments={stanceSegments(counts, { language: l })} label={`Stance in ${LANGUAGE_LABEL[l]} posts`} />
-                  <span className={`${styles.rowValue} tabular`} data-high={counts.critical / n > 0.6 || undefined}>
-                    {formatShare(counts.critical, n)}
-                  </span>
-                </div>
-              );
-            })}
-            {PLATFORMS.map((p) => {
-              const counts = overview.stanceByPlatform[p];
-              const n = STANCES.reduce((a, s) => a + counts[s], 0);
-              return (
-                <div key={p} className={styles.row}>
-                  <span className={styles.rowLabel}>{PLATFORM_LABEL[p]}</span>
-                  <ProportionBar segments={stanceSegments(counts, { platform: p })} label={`Stance on ${PLATFORM_LABEL[p]}`} />
                   <span className={`${styles.rowValue} tabular`} data-high={counts.critical / n > 0.6 || undefined}>
                     {formatShare(counts.critical, n)}
                   </span>

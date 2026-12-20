@@ -3,10 +3,9 @@
 import { useState } from "react";
 
 import { saveTopic, startCollection } from "@/app/actions";
-import { PlatformIcon } from "@/components/PlatformIcon";
 import { formatDateTime, formatNumber } from "@/lib/format";
-import { ACCOUNT_CATEGORY_LABEL, KEYWORD_LANGUAGES, LANGUAGE_LABEL, PLATFORM_LABEL, PLATFORMS } from "@/lib/labels";
-import type { KeyAccount, KeywordLanguage, Platform, Topic } from "@/lib/types";
+import { ACCOUNT_CATEGORY_LABEL, KEYWORD_LANGUAGES, LANGUAGE_LABEL } from "@/lib/labels";
+import type { KeyAccount, KeywordLanguage, Topic } from "@/lib/types";
 import { PipelineProgress } from "./PipelineProgress";
 import styles from "./topic.module.css";
 
@@ -184,7 +183,7 @@ export function TopicForm({ topic }: { topic: Topic }) {
               Key accounts
             </h2>
             <p className="section-note">
-              Official handles, news outlets and analysts whose posts are collected. Accounts are a
+              X accounts of official handles, news outlets and analysts whose posts are collected. Accounts are a
               collection source only. PakPulse reports on narratives, never on individual people.
             </p>
           </div>
@@ -192,7 +191,6 @@ export function TopicForm({ topic }: { topic: Topic }) {
             <table className={styles.table}>
               <thead>
                 <tr>
-                  <th scope="col">Platform</th>
                   <th scope="col">Handle</th>
                   <th scope="col">Type</th>
                   <th scope="col">
@@ -203,12 +201,6 @@ export function TopicForm({ topic }: { topic: Topic }) {
               <tbody>
                 {accounts.map((a) => (
                   <tr key={`${a.platform}${a.handle}`}>
-                    <td>
-                      <span className={styles.platform}>
-                        <PlatformIcon platform={a.platform} />
-                        {PLATFORM_LABEL[a.platform]}
-                      </span>
-                    </td>
                     <td className={styles.handle}>{a.handle}</td>
                     <td>{ACCOUNT_CATEGORY_LABEL[a.category]}</td>
                     <td className={styles.rowAction}>
@@ -229,20 +221,6 @@ export function TopicForm({ topic }: { topic: Topic }) {
             </table>
           </div>
           <div className={styles.accountAdd}>
-            <label>
-              <span className="field-label">Platform</span>
-              <select
-                className="select"
-                value={newAccount.platform}
-                onChange={(e) => setNewAccount({ ...newAccount, platform: e.target.value as Platform })}
-              >
-                {PLATFORMS.map((p) => (
-                  <option key={p} value={p}>
-                    {PLATFORM_LABEL[p]}
-                  </option>
-                ))}
-              </select>
-            </label>
             <label className={styles.grow}>
               <span className="field-label">Handle</span>
               <input
@@ -309,8 +287,7 @@ export function TopicForm({ topic }: { topic: Topic }) {
                 <span className="tabular">{formatNumber(s.posts)} posts</span>
               </div>
               <p className="section-note tabular">
-                {formatDateTime(s.collectedAt)} ·{" "}
-                {PLATFORMS.map((p) => `${PLATFORM_LABEL[p]} ${formatNumber(s.byPlatform[p])}`).join(", ")}
+                {formatDateTime(s.collectedAt)}
               </p>
             </li>
           ))}
