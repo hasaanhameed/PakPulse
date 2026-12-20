@@ -30,6 +30,12 @@ PakPulse is also the team's **Design and Analysis of Algorithms course project**
 
 ## Update log
 
+### 2026-12-20: Logs page (Rohail)
+
+- **What:** a **Logs** tab in the dashboard with the topic's collection rounds, read from what the pipeline already saves (no database change). At the top, the stance of each round as one bar per round. Below, every round newest first; picking one shows the posts it collected by platform, its cost, its stance and the change since the previous round, and the posts themselves (filterable by stance). "Fill in" and "resume" runs are folded into the round before them; the pipeline's steps are in a closed Processing details section. New endpoint `GET /topics/{id}/logs`.
+- **Checked:** on Pakistan Air Force, round 4 shows X 12 and YouTube 300 with its 206 on-topic posts, and critical up 20 points since round 3; on Army, round 4 shows its 117 X posts with the later fill-in runs' cost included (Rs 10.70). No rounds were run to test it.
+- **Not done:** which videos a YouTube round picked, and a record of topic and setting changes (keywords, description); both need a small database change.
+
 ### 2026-12-20: YouTube comments (Rohail)
 
 - **What:** "Collect now" collects YouTube comments as well as X posts, in the same topic ([D-030](DECISIONS.md#d-030-add-youtube-comments-through-the-official-youtube-data-api)): recent videos from a keyword search and from the topic's YouTube channels, the 10 with the most comments, up to 30 comments each with replies. The video title goes to the AI as context (prompt `label-v4`). The Posts page has a Platform filter again, and Topic setup takes YouTube channels as key accounts. Database script `005_youtube.sql` applied.
