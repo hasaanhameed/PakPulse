@@ -68,12 +68,10 @@ function minutesAgo(iso: string, now: number): string {
 export function PipelineProgress({
   pipeline,
   onResume,
-  resuming,
 }: {
   pipeline: NonNullable<Topic["pipeline"]>;
   /** Runs the pipeline again from this stage ("collect" means a fresh collection). */
   onResume: (from: PipelineRun["stage"]) => void;
-  resuming: boolean;
 }) {
   const router = useRouter();
   const [now, setNow] = useState(() => Date.now());
@@ -205,9 +203,8 @@ export function PipelineProgress({
                     type="button"
                     className={`btn ${styles.resume}`}
                     onClick={() => onResume(step.stages[0])}
-                    disabled={resuming}
                   >
-                    {resuming ? "Starting…" : i === 0 ? "Try again" : "Resume"}
+                    {i === 0 ? "Try again" : "Resume"}
                   </button>
                 )}
               </div>

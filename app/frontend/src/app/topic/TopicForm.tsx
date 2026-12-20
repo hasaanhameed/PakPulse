@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
 import { cancelCollection, createTopic, resumeCollection, saveTopic, startCollection } from "@/app/actions";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { ACCOUNT_CATEGORY_LABEL, KEYWORD_LANGUAGES, LANGUAGE_LABEL } from "@/lib/labels";
-import type { KeyAccount, KeywordLanguage, Topic } from "@/lib/types";
+import type { KeyAccount, KeywordLanguage, PipelineRun, Topic } from "@/lib/types";
 import { PipelineProgress } from "./PipelineProgress";
 import styles from "./topic.module.css";
 
@@ -77,7 +78,7 @@ function KeywordColumn({
   );
 }
 
-type CollectState = "idle" | "starting" | "failed";
+type CollectState = "idle" | "failed";
 type SaveState = "clean" | "unsaved" | "saving" | "saved" | "failed";
 
 const NO_KEYWORDS: Record<KeywordLanguage, string[]> = { en: [], ur: [], roman_ur: [] };
@@ -119,8 +120,30 @@ function TopicForm({
   const [collect, setCollect] = useState<CollectState>("idle");
   const [error, setError] = useState<string | undefined>();
   const [cancelling, setCancelling] = useState(false);
-  const pipelineState = topic.pipeline?.state ?? "idle";
+  const router = useRouter();
+  // A run just asked for (its first step, and when): shown at once as running, an "optimistic update", until the
+  // page's data shows it. Without this the old "Stopped at" view flashed back between the click and the first refresh.
+  const [starting, setStarting] = useState<{ from: PipelineRun["stage"]; at: number } | null>(null);
+  const realPipeline = topic.pipeline ?? { running: false, state: "idle" as const, since: null, from: "collect" as const, runs: [] };
+  const newestRun = realPipeline.runs[0]?.startedAt;
+  const showStarting =
+    starting !== null && realPipeline.state === "idle" && !(newestRun && Date.parse(newestRun) >= starting.at - 2000);
+  const pipeline: NonNullable<Topic["pipeline"]> = showStarting
+    ? { ...realPipeline, running: true, state: "running", since: new Date(starting.at).toISOString(), from: starting.from }
+    : realPipeline;
+  const pipelineState = pipeline.state;
   const running = pipelineState !== "idle";
+
+  // While starting, check for the real run every second; stop waiting after 20 seconds in any case.
+  useEffect(() => {
+    if (!showStarting) return;
+    const poll = setInterval(() => router.refresh(), 1000);
+    const giveUp = setTimeout(() => setStarting(null), 20000);
+    return () => {
+      clearInterval(poll);
+      clearTimeout(giveUp);
+    };
+  }, [showStarting, router]);
   // One round asks X once per keyword and account, and each search returns at most postsPerSearch posts.
   // The slider's hint counts the form's keywords as typed; "Collect now" uses the saved ones.
   const perSearch = topic.collection.postsPerSearch;
@@ -131,6 +154,7 @@ function TopicForm({
 
   const cancelRun = async () => {
     setCancelling(true);
+    setStarting(null);
     const result = await cancelCollection(topic.id);
     if (!result.ok) {
       setError(result.message);
@@ -140,20 +164,28 @@ function TopicForm({
 
   const runCollection = async () => {
     setCancelling(false);   // a new run: forget an earlier run's cancel
-    setCollect("starting");
+    setCollect("idle");
+    setStarting({ from: "collect", at: Date.now() });
     const result = await startCollection(topic.id, postsWanted);
     setError(result.message);
-    setCollect(result.ok ? "idle" : "failed");
+    if (!result.ok) {
+      setStarting(null);
+      setCollect("failed");
+    }
   };
 
   // "Resume" under a failed step. A failed collection is simply collected again, with the slider's value.
-  const resumeRun = async (from: string) => {
+  const resumeRun = async (from: PipelineRun["stage"]) => {
     if (from === "collect") return runCollection();
     setCancelling(false);
-    setCollect("starting");
+    setCollect("idle");
+    setStarting({ from, at: Date.now() });
     const result = await resumeCollection(topic.id, from);
     setError(result.message);
-    setCollect(result.ok ? "idle" : "failed");
+    if (!result.ok) {
+      setStarting(null);
+      setCollect("failed");
+    }
   };
 
   const fill = (from: { name: string; description: string; keywords: Record<KeywordLanguage, string[]>; accounts: KeyAccount[] }) => {
@@ -431,13 +463,11 @@ function TopicForm({
               ))}
             </ol>
 
-            {topic.pipeline && (
-              <PipelineProgress pipeline={topic.pipeline} onResume={resumeRun} resuming={collect === "starting"} />
-            )}
+            <PipelineProgress pipeline={pipeline} onResume={resumeRun} />
 
             {postsSlider}
 
-            {collect === "idle" && (
+            {collect !== "failed" && (
               <button type="button" className="btn btn-primary" onClick={runCollection} disabled={running}>
                 {pipelineState === "queued" ? "Waiting to start…" : running ? "Collection running…" : "Collect now"}
               </button>
@@ -456,7 +486,6 @@ function TopicForm({
                     : "Cancel run"}
               </button>
             )}
-            {collect === "starting" && <p className="section-note" role="status">Starting…</p>}
             {collect === "failed" && (
               <div className={styles.error} role="alert">
                 <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className={styles.errorIcon}>
