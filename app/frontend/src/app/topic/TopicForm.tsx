@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { saveTopic, startCollection } from "@/app/actions";
+import { createTopic, saveTopic, startCollection } from "@/app/actions";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { ACCOUNT_CATEGORY_LABEL, KEYWORD_LANGUAGES, LANGUAGE_LABEL } from "@/lib/labels";
 import type { KeyAccount, KeywordLanguage, Topic } from "@/lib/types";
@@ -78,15 +78,19 @@ function KeywordColumn({
 }
 
 type CollectState = "idle" | "confirm" | "starting" | "failed";
-type SaveState = "unsaved" | "saving" | "saved" | "failed";
+type SaveState = "clean" | "unsaved" | "saving" | "saved" | "failed";
+
+const NO_KEYWORDS: Record<KeywordLanguage, string[]> = { en: [], ur: [], roman_ur: [] };
 
 export function TopicForm({ topic }: { topic: Topic }) {
+  // "new": the form is cleared and saving creates a separate topic; the selected topic is left as it is.
+  const [isNew, setIsNew] = useState(false);
   const [name, setName] = useState(topic.name);
   const [description, setDescription] = useState(topic.description);
   const [keywords, setKeywords] = useState(topic.keywords);
   const [accounts, setAccounts] = useState<KeyAccount[]>(topic.accounts);
   const [newAccount, setNewAccount] = useState<KeyAccount>({ platform: "x", handle: "", category: "news" });
-  const [save, setSave] = useState<SaveState>("unsaved");
+  const [save, setSave] = useState<SaveState>("clean");
   const [collect, setCollect] = useState<CollectState>("idle");
   const [error, setError] = useState<string | undefined>();
   const running = (topic.pipeline?.state ?? "idle") !== "idle";
@@ -99,6 +103,25 @@ export function TopicForm({ topic }: { topic: Topic }) {
     const result = await startCollection(topic.id);
     setError(result.message);
     setCollect(result.ok ? "idle" : "failed");
+  };
+
+  const fill = (from: { name: string; description: string; keywords: Record<KeywordLanguage, string[]>; accounts: KeyAccount[] }) => {
+    setName(from.name);
+    setDescription(from.description);
+    setKeywords(from.keywords);
+    setAccounts(from.accounts);
+    setSave("clean");
+    setError(undefined);
+  };
+
+  const startNew = () => {
+    fill({ name: "", description: "", keywords: NO_KEYWORDS, accounts: [] });
+    setIsNew(true);
+  };
+
+  const cancelNew = () => {
+    fill(topic);
+    setIsNew(false);
   };
 
   const addAccount = () => {
@@ -118,15 +141,35 @@ export function TopicForm({ topic }: { topic: Topic }) {
         onSubmit={async (e) => {
           e.preventDefault();
           setSave("saving");
-          const result = await saveTopic(topic.id, { name, description, keywords, accounts });
+          const input = { name, description, keywords, accounts };
+          // Creating switches the dashboard to the new topic; the page then shows it in a fresh form.
+          const result = isNew ? await createTopic(input) : await saveTopic(topic.id, input);
           setError(result.message);
           setSave(result.ok ? "saved" : "failed");
         }}
       >
         <section className={`panel ${styles.section}`} aria-labelledby="details-title">
-          <h2 id="details-title" className="section-title">
-            Topic
-          </h2>
+          <div className={styles.titleRow}>
+            <div className={styles.sectionHead}>
+              <h2 id="details-title" className="section-title">
+                {isNew ? "New topic" : "Topic"}
+              </h2>
+              {isNew && (
+                <p className="section-note">
+                  Saving creates a separate topic. <strong>{topic.name}</strong> stays as it is.
+                </p>
+              )}
+            </div>
+            {isNew ? (
+              <button type="button" className="btn btn-quiet" onClick={cancelNew}>
+                Cancel
+              </button>
+            ) : (
+              <button type="button" className="btn" onClick={startNew}>
+                New topic
+              </button>
+            )}
+          </div>
           <label>
             <span className="field-label">Name</span>
             <input
@@ -260,14 +303,18 @@ export function TopicForm({ topic }: { topic: Topic }) {
 
         <div className={styles.saveBar}>
           <button type="submit" className="btn btn-primary" disabled={save === "saving"}>
-            {save === "saving" ? "Saving…" : "Save topic"}
+            {save === "saving" ? "Saving…" : isNew ? "Create topic" : "Save topic"}
           </button>
           <p className="section-note" role="status">
             {save === "saved"
               ? "Saved. The next collection round uses these keywords and accounts."
               : save === "failed"
                 ? `Not saved: ${error}`
-                : "Changes are not saved yet."}
+                : save === "clean"
+                  ? isNew
+                    ? "Fill in the name and keywords, then create the topic."
+                    : "No unsaved changes."
+                  : "Changes are not saved yet."}
           </p>
         </div>
       </form>
@@ -276,62 +323,68 @@ export function TopicForm({ topic }: { topic: Topic }) {
         <h2 id="collection-title" className="section-title">
           Collection
         </h2>
-        <p className="section-note">
-          The prototype collects in a few rounds, then reuses the saved data for every demo.
-        </p>
-        <ol className={styles.snapshots}>
-          {topic.snapshots.map((s) => (
-            <li key={s.id} className={styles.snapshot}>
-              <div className={styles.snapshotHead}>
-                <span className={styles.snapshotName}>{s.label}</span>
-                <span className="tabular">{formatNumber(s.posts)} posts</span>
-              </div>
-              <p className="section-note tabular">
-                {formatDateTime(s.collectedAt)}
-              </p>
-            </li>
-          ))}
-        </ol>
-
-        {topic.pipeline && <PipelineProgress pipeline={topic.pipeline} />}
-
-        {collect === "idle" && (
-          <button type="button" className="btn" onClick={() => setCollect("confirm")} disabled={running}>
-            {topic.pipeline?.state === "queued" ? "Waiting to start…" : running ? "Collection running…" : "Collect now"}
-          </button>
-        )}
-        {collect === "confirm" && (
-          <div className={styles.confirm}>
-            <p>
-              <strong>Run a new collection round?</strong> It uses paid data and AI credits. Demos should
-              reuse the saved rounds instead.
+        {isNew ? (
+          <p className="section-note">Create the topic first, then collect its posts here.</p>
+        ) : (
+          <>
+            <p className="section-note">
+              The prototype collects in a few rounds, then reuses the saved data for every demo.
             </p>
-            <div className={styles.confirmActions}>
-              <button type="button" className="btn btn-primary" onClick={runCollection}>
-                Yes, collect
+            <ol className={styles.snapshots}>
+              {topic.snapshots.map((s) => (
+                <li key={s.id} className={styles.snapshot}>
+                  <div className={styles.snapshotHead}>
+                    <span className={styles.snapshotName}>{s.label}</span>
+                    <span className="tabular">{formatNumber(s.posts)} posts</span>
+                  </div>
+                  <p className="section-note tabular">
+                    {formatDateTime(s.collectedAt)}
+                  </p>
+                </li>
+              ))}
+            </ol>
+
+            {topic.pipeline && <PipelineProgress pipeline={topic.pipeline} />}
+
+            {collect === "idle" && (
+              <button type="button" className="btn" onClick={() => setCollect("confirm")} disabled={running}>
+                {topic.pipeline?.state === "queued" ? "Waiting to start…" : running ? "Collection running…" : "Collect now"}
               </button>
-              <button type="button" className="btn btn-quiet" onClick={() => setCollect("idle")}>
-                Cancel
-              </button>
-            </div>
-          </div>
-        )}
-        {collect === "starting" && <p className="section-note" role="status">Starting…</p>}
-        {collect === "failed" && (
-          <div className={styles.error} role="alert">
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className={styles.errorIcon}>
-              <path d="M8 1.5 15 14H1L8 1.5Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-              <path d="M8 6v4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-              <circle cx="8" cy="12" r="0.9" fill="currentColor" />
-            </svg>
-            <div>
-              <p className={styles.errorTitle}>Collection did not start</p>
-              <p>{error ?? "Nothing was collected and nothing was spent."}</p>
-              <button type="button" className="btn btn-quiet" onClick={() => setCollect("idle")}>
-                Dismiss
-              </button>
-            </div>
-          </div>
+            )}
+            {collect === "confirm" && (
+              <div className={styles.confirm}>
+                <p>
+                  <strong>Run a new collection round?</strong> It uses paid data and AI credits. Demos should
+                  reuse the saved rounds instead.
+                </p>
+                <div className={styles.confirmActions}>
+                  <button type="button" className="btn btn-primary" onClick={runCollection}>
+                    Yes, collect
+                  </button>
+                  <button type="button" className="btn btn-quiet" onClick={() => setCollect("idle")}>
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+            {collect === "starting" && <p className="section-note" role="status">Starting…</p>}
+            {collect === "failed" && (
+              <div className={styles.error} role="alert">
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className={styles.errorIcon}>
+                  <path d="M8 1.5 15 14H1L8 1.5Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                  <path d="M8 6v4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                  <circle cx="8" cy="12" r="0.9" fill="currentColor" />
+                </svg>
+                <div>
+                  <p className={styles.errorTitle}>Collection did not start</p>
+                  <p>{error ?? "Nothing was collected and nothing was spent."}</p>
+                  <button type="button" className="btn btn-quiet" onClick={() => setCollect("idle")}>
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </aside>
     </div>

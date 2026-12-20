@@ -34,6 +34,14 @@
   gap: 2px;
 }
 
+/* Section title on the left, the New topic / Cancel button on the right. */
+.titleRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .keywordGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

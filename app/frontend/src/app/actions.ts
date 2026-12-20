@@ -35,11 +35,32 @@ export async function selectTopic(topicId: string): Promise<void> {
   refresh();
 }
 
-export async function saveTopic(
-  topicId: string,
-  topic: { name: string; description: string; keywords: Record<KeywordLanguage, string[]>; accounts: KeyAccount[] },
-): Promise<ActionResult> {
+type TopicInput = { name: string; description: string; keywords: Record<KeywordLanguage, string[]>; accounts: KeyAccount[] };
+
+export async function saveTopic(topicId: string, topic: TopicInput): Promise<ActionResult> {
   return send("PUT", `/topics/${encodeURIComponent(topicId)}`, topic);
+}
+
+/**
+ * Creates a separate topic, then makes it the selected one. POST /topics makes the topic; PUT then saves its
+ * keywords and accounts with the same checks as editing (one keyword per topic, X accounts only).
+ */
+export async function createTopic(topic: TopicInput): Promise<ActionResult> {
+  let id: number;
+  try {
+    const res = await fetch(`${API_URL}/topics`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: topic.name, description: topic.description, keywords: [] }),
+    });
+    if (!res.ok) return { ok: false, message: (await res.text()).replace(/^"|"$/g, "") || `The backend answered ${res.status}.` };
+    id = (await res.json()).id;
+  } catch {
+    return { ok: false, message: `Can't reach the backend at ${API_URL}. Is it running?` };
+  }
+  const saved = await send("PUT", `/topics/${id}`, topic);
+  await selectTopic(String(id));
+  return saved.ok ? saved : { ok: false, message: `The topic was created, but its keywords were not saved: ${saved.message}` };
 }
 
 /** Starts a full pipeline run in the background: collect, clean, label, group into narratives, write the brief. */

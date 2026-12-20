@@ -14,7 +14,8 @@ export default async function TopicPage() {
         title="Topic setup"
         meta="Keywords and key accounts decide what gets collected. Keep the keyword set small: every extra keyword costs money."
       />
-      <TopicForm topic={topic} />
+      {/* key: a different topic (picked in the sidebar, or just created) gets a fresh form. */}
+      <TopicForm key={topic.id} topic={topic} />
     </div>
   );
 }
