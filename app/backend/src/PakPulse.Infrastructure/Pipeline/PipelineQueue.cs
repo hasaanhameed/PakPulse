@@ -2,6 +2,9 @@ using System.Threading.Channels;
 
 namespace PakPulse.Infrastructure.Pipeline;
 
+/// <summary>One queued run. MaxPosts null means Collection:MaxPostsPerRound from configuration.</summary>
+public sealed record PipelineJob(long TopicId, bool CollectNew, int? MaxPosts);
+
 /// <summary>
 /// Topics waiting for a full pipeline run (the dashboard's "Collect now"). A Channel is .NET's built-in thread-safe queue:
 /// the endpoint writes a topic id, PipelineWorker reads it in the background. A topic can be queued only once at a time.
@@ -9,19 +12,20 @@ namespace PakPulse.Infrastructure.Pipeline;
 /// </summary>
 public sealed class PipelineQueue
 {
-    private readonly Channel<(long TopicId, bool CollectNew)> _channel = Channel.CreateUnbounded<(long, bool)>();
+    private readonly Channel<PipelineJob> _channel = Channel.CreateUnbounded<PipelineJob>();
     private readonly HashSet<long> _busy = [];
     private (long TopicId, DateTime Since)? _running;
 
     /// <summary>
     /// Queues a full run. collectNew = false skips collecting new posts: it only fills in posts that came without text,
-    /// then processes what is there. False if the topic is already queued or running.
+    /// then processes what is there. maxPosts caps the posts collected (null: the configured default).
+    /// False if the topic is already queued or running.
     /// </summary>
-    public bool TryEnqueue(long topicId, bool collectNew = true)
+    public bool TryEnqueue(long topicId, bool collectNew = true, int? maxPosts = null)
     {
         lock (_busy)
             if (!_busy.Add(topicId)) return false;
-        return _channel.Writer.TryWrite((topicId, collectNew));
+        return _channel.Writer.TryWrite(new PipelineJob(topicId, collectNew, maxPosts));
     }
 
     public bool IsBusy(long topicId)
@@ -44,7 +48,7 @@ public sealed class PipelineQueue
         lock (_busy) _running = (topicId, DateTime.UtcNow);
     }
 
-    internal IAsyncEnumerable<(long TopicId, bool CollectNew)> ReadAllAsync(CancellationToken cancellationToken) => _channel.Reader.ReadAllAsync(cancellationToken);
+    internal IAsyncEnumerable<PipelineJob> ReadAllAsync(CancellationToken cancellationToken) => _channel.Reader.ReadAllAsync(cancellationToken);
 
     internal void Done(long topicId)
     {

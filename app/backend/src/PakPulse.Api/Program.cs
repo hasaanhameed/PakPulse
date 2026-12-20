@@ -214,10 +214,12 @@ app.MapPost("/posts/{postId:long}/review", async (long postId, ReviewInput body,
 // "Collect now": queue the whole pipeline (collect, clean, label, embed, narratives, brief) to run in the background.
 // 202 Accepted = started; it finishes later. The dashboard shows progress from pipeline_runs.
 // collect=false: don't collect new posts; fill in posts that came without text, then process what is there.
-app.MapPost("/topics/{topicId:long}/pipeline", async (long topicId, PipelineQueue queue, PakPulseDbContext db, bool collect = true) =>
+// maxPosts (100 to 1000, from the dashboard's slider): most posts to collect; without it, Collection:MaxPostsPerRound.
+app.MapPost("/topics/{topicId:long}/pipeline", async (long topicId, PipelineQueue queue, PakPulseDbContext db, bool collect = true, int? maxPosts = null) =>
 {
+    if (maxPosts is < 100 or > 1000) return Results.BadRequest("maxPosts must be between 100 and 1000.");
     if (!await db.Topics.AnyAsync(t => t.Id == topicId)) return Results.NotFound($"Topic {topicId} not found.");
-    return queue.TryEnqueue(topicId, collect)
+    return queue.TryEnqueue(topicId, collect, maxPosts)
         ? Results.Accepted()
         : Results.Conflict("A run for this topic is already queued or running.");
 });

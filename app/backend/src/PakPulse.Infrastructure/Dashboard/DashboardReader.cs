@@ -1,8 +1,10 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using PakPulse.Core.Briefs;
 using PakPulse.Core.Enums;
+using PakPulse.Infrastructure.Collection;
 using PakPulse.Infrastructure.Data;
 using PakPulse.Infrastructure.Labelling;
 using PakPulse.Infrastructure.Pipeline;
@@ -24,7 +26,9 @@ public sealed record PipelineRunView(string Stage, string Status, DateTime Start
 /// <summary>State: "running", "queued" (waiting behind another topic) or "idle". Since: when the running pipeline started.</summary>
 public sealed record PipelineView(bool Running, string State, DateTime? Since, List<PipelineRunView> Runs);
 public sealed record TopicView(string Id, string Name, string Description, Dictionary<string, List<string>> Keywords,
-    List<AccountView> Accounts, List<SnapshotView> Snapshots, PipelineView Pipeline);
+    List<AccountView> Accounts, List<SnapshotView> Snapshots, PipelineView Pipeline, CollectionLimitsView Collection);
+/// <summary>For the dashboard's post slider: the default round size, and the most posts one search (a keyword or an account) returns.</summary>
+public sealed record CollectionLimitsView(int DefaultPosts, int PostsPerSearch);
 public sealed record KeyTermView(string Text, string Language);
 public sealed record NarrativeView(string Id, string Title, string Summary, List<KeyTermView> KeyTerms, List<int> BySnapshot,
     Dictionary<string, int> Stance, double SarcasmShare, List<string> MainLanguages);
@@ -46,7 +50,7 @@ public sealed record DashboardView(TopicView Topic, OverviewView Overview, List<
 /// - Only full collection rounds are shown; test rounds are samples and would distort the round-by-round view.
 /// - Posts from a file import get no source link, because the file may not hold real links.
 /// </summary>
-public class DashboardReader(PakPulseDbContext db, IOptions<LabellingOptions> labelling, PipelineQueue pipeline)
+public class DashboardReader(PakPulseDbContext db, IOptions<LabellingOptions> labelling, IOptions<ApifyOptions> apify, IConfiguration config, PipelineQueue pipeline)
 {
     private static readonly string[] Stances = ["supportive", "neutral", "critical"];
     private static readonly string[] Sentiments = ["positive", "neutral", "negative"];
@@ -127,7 +131,8 @@ public class DashboardReader(PakPulseDbContext db, IOptions<LabellingOptions> la
                 lang => topic.Keywords.Where(k => k.Language == lang).Select(k => k.Keyword).ToList()),
             topic.Accounts.Select(a => new AccountView(Snake(a.Platform), "@" + a.Handle, Snake(a.Category ?? AccountCategory.Commentator))).ToList(),
             snapshots,
-            new PipelineView(pipeline.IsBusy(topic.Id), state.State, state.Since, runs.Select(r => new PipelineRunView(Snake(r.Stage), Snake(r.Status), r.StartedAt, r.FinishedAt, r.ItemsIn, r.ItemsOut, r.Error)).ToList()));
+            new PipelineView(pipeline.IsBusy(topic.Id), state.State, state.Since, runs.Select(r => new PipelineRunView(Snake(r.Stage), Snake(r.Status), r.StartedAt, r.FinishedAt, r.ItemsIn, r.ItemsOut, r.Error)).ToList()),
+            new CollectionLimitsView(int.TryParse(config["Collection:MaxPostsPerRound"], out var d) ? d : 150, apify.Value.MaxResultsPerQuery));
 
         // Overview figures
         float threshold = labelling.Value.ReviewThreshold;
