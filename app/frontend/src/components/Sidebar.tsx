@@ -49,6 +49,17 @@ export function Sidebar({ topicId, topics, snapshotCount, postCount, lastCollect
         <span>
           Pak<span className={styles.brandAccent}>Pulse</span>
         </span>
+        {/* A curved line under the mark and the name, fading out to the right like a pulse settling */}
+        <svg className={styles.swoosh} viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="brand-swoosh" x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" stopColor="currentColor" stopOpacity="0.95" />
+              <stop offset="0.7" stopColor="currentColor" stopOpacity="0.45" />
+              <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path d="M3 9 C 38 1, 70 1, 104 7 S 168 13, 197 5" fill="none" stroke="url(#brand-swoosh)" strokeWidth="2.25" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        </svg>
       </Link>
 
       <nav aria-label="Main" className={styles.nav}>
