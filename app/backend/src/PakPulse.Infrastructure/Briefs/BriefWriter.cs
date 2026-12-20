@@ -46,7 +46,8 @@ public partial class BriefWriter(PakPulseDbContext db, ILlmClient llm, IOptions<
                 Label = p.Labels.Where(l => l.IsCurrent).Select(l => new { l.Stance, l.Sentiment, l.SarcasmProbability }).FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);
-        var labelled = posts.Where(p => p.Label != null).ToList();
+        // Off-topic posts are noise: left out of the figures and the evidence, as on the dashboard.
+        var labelled = posts.Where(p => p.Label != null && p.Label.Stance != Stance.OffTopic).ToList();
         var narratives = await db.Narratives.Where(n => n.TopicId == topicId).OrderByDescending(n => n.PostCount).Take(MaxNarratives)
             .Select(n => new { n.Title, n.Summary, n.PostCount, n.ShareLatestRound, n.SharePreviousRound,
                                Examples = n.NarrativePosts.Where(np => np.IsRepresentative).Select(np => np.PostId).ToList() })
@@ -61,7 +62,7 @@ public partial class BriefWriter(PakPulseDbContext db, ILlmClient llm, IOptions<
                 throw new InvalidOperationException("No narratives yet, so there is nothing to brief on. Collect more posts first.");
 
             // Evidence the model may cite
-            var byId = posts.ToDictionary(p => p.Id);
+            var byId = labelled.ToDictionary(p => p.Id);
             EvidencePost Evidence(long id)
             {
                 var p = byId[id];
@@ -100,7 +101,7 @@ public partial class BriefWriter(PakPulseDbContext db, ILlmClient llm, IOptions<
 
             sections.Add(await DataNotesAsync(topicId, labelled.Count, narratives.Count, result.Model, cancellationToken));
 
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(5));   // the brief's date in Pakistan time
             var cited = sections.SelectMany(s => s.Items).SelectMany(i => i.Cites).Distinct().ToList();
             var brief = new Brief
             {
