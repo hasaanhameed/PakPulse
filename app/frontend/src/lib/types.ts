@@ -196,8 +196,8 @@ export interface RunLog {
     posts: number;
     stance: Record<Stance | "off_topic", number>;
     sentiment: Record<Sentiment | "mixed", number>;
-    /** Those posts' ids. */
-    postIds: string[];
+    /** Those posts, with their platform and stance, so the Logs page can list and count them per platform. */
+    postList: { id: string; platform: Platform; stance: Stance | "off_topic" }[];
   } | null;
   briefId: string | null;
   briefDate: string | null;

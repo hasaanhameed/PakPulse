@@ -12,11 +12,12 @@ public sealed record RunStepView(string Stage, string Status, DateTime StartedAt
 /// <summary>
 /// What one collection round brought in. Collected: raw posts fetched, BySource split by platform ("x", "youtube").
 /// SourceFailures: a source that failed while the others worked, e.g. "Youtube failed: ...". Posts, Stance, Sentiment:
-/// the cleaned, labelled posts seen in this round (off-topic included, as "off_topic"). PostIds: those posts, for the
-/// Logs page to list (the dashboard's post data leaves off-topic ones out).
+/// the cleaned, labelled posts seen in this round (off-topic included, as "off_topic"). PostList: each of those posts'
+/// id, platform and stance, so the Logs page can list them and count them per platform.
 /// </summary>
 public sealed record RunRoundView(int Number, int Collected, Dictionary<string, int> BySource, List<string> SourceFailures,
-    int Posts, Dictionary<string, int> Stance, Dictionary<string, int> Sentiment, List<string> PostIds);
+    int Posts, Dictionary<string, int> Stance, Dictionary<string, int> Sentiment, List<RoundPostView> PostList);
+public sealed record RoundPostView(string Id, string Platform, string Stance);
 /// <summary>
 /// One pipeline run: the steps from one "Collect now" (or a resume) in order. Kind: "collect" (new posts), "refill"
 /// (filled in posts without text) or "resume" (started at a later step). Status: "running", "failed" or "succeeded".
@@ -62,6 +63,7 @@ public class RunLogReader(PakPulseDbContext db)
                 {
                     m.CollectionRoundId,
                     m.PostId,
+                    m.Post.Platform,
                     Label = m.Post.Labels.Where(l => l.IsCurrent).Select(l => new { l.Stance, l.Sentiment }).FirstOrDefault(),
                 })
                 .ToListAsync(cancellationToken))
@@ -106,7 +108,7 @@ public class RunLogReader(PakPulseDbContext db)
                 round = new RunRoundView(r.RoundNumber, sources.Values.Sum(), sources, failures, seen.Count,
                     Stances.ToDictionary(k => k, k => seen.Count(m => Snake(m.Label!.Stance!) == k)),
                     Sentiments.ToDictionary(k => k, k => seen.Count(m => m.Label!.Sentiment is { } s && Snake(s) == k)),
-                    seen.Select(m => m.PostId.ToString()).ToList());
+                    seen.Select(m => new RoundPostView(m.PostId.ToString(), Snake(m.Platform), Snake(m.Label!.Stance!))).ToList());
             }
 
             var ids = run.Select(s => s.Id).ToHashSet();
