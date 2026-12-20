@@ -2,7 +2,7 @@
 
 > **Purpose:** Things we found out while building, which the code alone doesn't tell you: what failed, why, and what we did about it. Read this before working on collection, labelling, narratives or the dashboard.
 
-**Related docs:** [Progress](PROGRESS.md) · [Decisions](DECISIONS.md) · [Architecture](ARCHITECTURE.md) · [Backend guide](../app/backend/CLAUDE.md) · [Frontend design](../app/frontend/DESIGN.md) · [Root guide](../CLAUDE.md)
+**Related docs:** [Setup](SETUP.md) · [Progress](PROGRESS.md) · [Decisions](DECISIONS.md) · [Architecture](ARCHITECTURE.md) · [Backend guide](../app/backend/CLAUDE.md) · [Frontend design](../app/frontend/DESIGN.md) · [Root guide](../CLAUDE.md)
 
 ---
 
@@ -10,20 +10,9 @@
 
 **Where things stand:** the whole pipeline works end to end on real X posts: collect → clean → label → embed → narratives → brief → dashboard. Five topics exist (Navy, Army & ISPR, IMF, Petrol prices, Lahore smog); four have posts, narratives and a brief. Lahore smog has too few posts so far. Details: [Progress](PROGRESS.md).
 
-**To run it on your laptop:**
+**To run it on your laptop:** follow [Setup](SETUP.md) (tools, keys, the embedding model, running the backend and dashboard, settings and spending limits). Then **Collect more** from Topic setup → **Collect now**: it runs in the background, the timeline shows each step, and it costs a few cents on Apify.
 
-1. **Secrets** (user secrets, from `app/backend/src/PakPulse.Api`; get the values from Hasaan, never in chat or the repo):
-   ```
-   dotnet user-secrets set "ConnectionStrings:PakPulse" "<Supabase connection string>"
-   dotnet user-secrets set "Groq:ApiKey" "<key>"
-   dotnet user-secrets set "Apify:Token" "<token>"
-   ```
-2. **Embedding model** (one-time, 475 MB, outside the repo): put `model.onnx` and `sentencepiece.bpe.model` from the `onnx` folder of [intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small/tree/main/onnx) into `C:\Users\<you>\.pakpulse\models\multilingual-e5-small\`.
-3. **Backend:** `cd app/backend` → `dotnet run --project src/PakPulse.Api` (http://localhost:5186; `GET /health/db` should say OK).
-4. **Dashboard:** `cd app/frontend` → `npm install` → `npm run dev` (http://localhost:3000). Pick a topic in the sidebar.
-5. **Collect more:** Topic setup → **Collect now**. It runs in the background and the timeline shows each step. It costs a few cents on Apify and uses Groq's free daily allowance.
-
-**Before you change anything:** read this file, then [Decisions](DECISIONS.md) D-024 to D-027 (the newest ones).
+**Before you change anything:** read this file, then [Decisions](DECISIONS.md) D-024 to D-028 (the newest ones). The AI labels are the weakest part right now: see [AI labelling → Label quality](#label-quality-check-2026-12-20).
 
 ## Collecting X posts
 
@@ -65,6 +54,24 @@
 - **The LLM is worse at language than our rules:** 58% vs 92% correct on test posts (it over-uses "mixed"). `posts.language` comes from the cleaning rules; the LLM's guess is kept in `post_labels.language_detected` only.
 - **gpt-oss models "think" first;** `reasoning_effort: low` keeps that short and saves tokens.
 - **Review queue:** with the placeholder threshold 0.6, almost nothing goes to review (2 of 455 test posts). Too few to build the test set (open question 9).
+
+### Label quality check (2026-12-20)
+
+An answer key for all 330 labelled real posts (stance, mood, emotion, sarcasm), written blind by Claude (not a human) following each topic's stance definition. 45 posts it couldn't judge from text alone (image-only, unclear speaker) are flagged and left out of the score. The key holds post ids and labels only, no tweet text; it isn't in the repo yet (Hasaan has it). **A human should check the flagged posts and a random sample before the key is used to choose between models**, since an AI-made key may favour models like the one that wrote it.
+
+Current model (`gpt-oss-20b`, `label-v2`) against the key, 285 confident posts:
+
+| Measure | Result |
+|---|---|
+| Stance | 72% (English 74%, Urdu 75%, Roman Urdu 64%) |
+| Stance by topic | Smog 100%, IMF 80%, Army 76%, Navy 61%, Petrol 59% |
+| Sarcasm | caught 14 of 28; 13 false alarms |
+| Mood | 73% |
+
+- **Two kinds of misses are about definitions, not reading** (open question 17): factual good news ("petrol cut by Rs 5", "Navy hosts AMAN") labelled *supportive* where the key says *neutral* (25 posts), and the off-topic boundary (17 posts). A clear rule in the prompt should fix most of these: roughly 87% after.
+- **The rest are real misreadings (37 posts, ~13%):** all 6 Roman Urdu posts cursing the army ("napak … fauj ko barbad farmaye") labelled *supportive*; pro-army "Fake News Alert" posts labelled *critical*; sarcasm taken literally ("faujistan", "the economy is so strong the IMF will borrow from us"); Pakistanis defending the army against Indian trolls labelled off-topic.
+- **Confidence doesn't flag the errors:** 74 of the 79 wrong stances had confidence 0.8 or more, so the review queue never sees them.
+- **Next:** settle the definitions, update the prompt (`label-v3`), then compare stronger models on the same key (open question 18).
 
 ## Cleaning
 

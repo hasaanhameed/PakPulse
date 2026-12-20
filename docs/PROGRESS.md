@@ -2,7 +2,7 @@
 
 > **Purpose:** Tracks the current status, milestones, budget, open questions and next steps.
 
-**Related docs:** [Architecture](ARCHITECTURE.md) · [Decisions](DECISIONS.md) · [Flow](FLOW.md) · [Notes](NOTES.md) · [Backend guide](../app/backend/CLAUDE.md) · [Frontend design](../app/frontend/DESIGN.md) · [Root guide](../CLAUDE.md) · [README](../README.md)
+**Related docs:** [Architecture](ARCHITECTURE.md) · [Decisions](DECISIONS.md) · [Flow](FLOW.md) · [Notes](NOTES.md) · [Setup](SETUP.md) · [Backend guide](../app/backend/CLAUDE.md) · [Frontend design](../app/frontend/DESIGN.md) · [Root guide](../CLAUDE.md) · [README](../README.md)
 
 ---
 
@@ -10,7 +10,7 @@
 
 **Phase:** Prototype / proof of concept (last updated 2026-12-20)
 
-**Picking this up? Start with [Notes → Start here](NOTES.md#start-here-rohail-2026-12-20):** how to run it, what we found, and what to watch out for.
+**Picking this up?** Set up your laptop with [Setup](SETUP.md), then read [Notes → Start here](NOTES.md#start-here-rohail-2026-12-20): what we found and what to watch out for.
 
 The pipeline works **end to end on real X posts**: collect (Apify, `lance_api` actor) → clean → label (Groq) → embed (local model) → narratives → brief → dashboard. Everything runs in the .NET backend; the dashboard reads it through `GET /dashboard`, saves through the API, and shows each collection run as a step timeline.
 
@@ -24,11 +24,17 @@ The pipeline works **end to end on real X posts**: collect (Apify, `lance_api` a
 
 Figures from 2026-12-19, one round per topic. Spend so far: Apify ≈ $0.22 of the free $5/month; Groq $0 (free plan).
 
-**Next up:** more collection rounds for every topic (growth trends need at least two full rounds; Lahore smog needs posts), reading the real narratives and labels for quality, and the review threshold (open question 9). Then the DAA benchmarks on the saved rounds.
+**Next up:** settle the label definitions (open question 17) and improve the labelling prompt (labels are 72% right on stance, see [Notes → Label quality](NOTES.md#label-quality-check-2026-12-20)), then compare stronger models (open question 18); more collection rounds for every topic (growth trends need at least two full rounds; Lahore smog needs posts), reading the real narratives and labels for quality, and the review threshold (open question 9). Then the DAA benchmarks on the saved rounds.
 
 PakPulse is also the team's **Design and Analysis of Algorithms course project** (presentations in the last weeks of the semester). The plan is in [DAA course project](#daa-course-project).
 
 ## Update log
+
+### 2026-12-20: Label quality check and setup guide (Hasaan)
+
+- **Answer key:** all 330 labelled real posts labelled blind by Claude (an AI, not a human; 45 unsure posts flagged). The current model gets stance right on 72% (Roman Urdu 64%) and catches half the sarcasm; nearly all its errors carry high confidence, so the review queue misses them. Details: [Notes → Label quality](NOTES.md#label-quality-check-2026-12-20).
+- **Paid model options checked:** Groq bills after use with no minimum and a monthly spend cap; OpenAI and Anthropic need $5 of prepaid credit; OpenRouter gives OpenAI, Anthropic and Google models for one $5 top-up ($5.80 with its card fee). Nothing bought (open question 18).
+- **Setup guide:** [Setup](SETUP.md) lists everything to configure before running it.
 
 Newest first. One entry per round of work: what changed and where to read about it.
 
@@ -298,6 +304,8 @@ Budget tips:
 | 14 | **DAA submission:** what can be shown and submitted to the course? Docs stay client-generic; check that the presentation and any submitted code do too, and that raw scraped data is never shared. | Open |
 | 15 | **LLM request size limit** for bin packing: depends on the provider and model chosen in open question 3. | Resolved 2026-12-19: about 1,500 tokens of post text and at most 20 posts per request, to stay under the free plan's 8,000 tokens a minute |
 | 16 | **DAA project requirements document:** not issued yet. Once it is, check the plan against it (number of algorithms, report format, deadlines, presentation) and update the docs. | Open |
+| 17 | **Label definitions:** is factual good news (a price cut, an IMF tranche arriving) *neutral* or *supportive*? Is regional maritime news not involving Pakistan's navy *neutral* or *off-topic*? 42 of the 79 stance disagreements in the label check come from these ([Notes → Label quality](NOTES.md#label-quality-check-2026-12-20)). | Open |
+| 18 | **Stronger labelling model:** spend $5 (OpenRouter, $5.80 with fee) to compare GPT-6 Luna, Claude Haiku 5.5 and Gemini with `gpt-oss-20b` on the answer key? Production at ~150,000 posts a month would cost roughly $15–40 a month on a small model. Needs Hasaan's approval (spending). | Open |
 | — | Project name: **PakPulse**. | Resolved 2026-10-14 |
 | — | Client naming: **fully generic in all docs** (neither the end client nor the PR company is named). | Resolved 2026-10-14 |
 | — | Raw scraped data (collection round files): **not committed** (kept out via `.gitignore`). | Resolved 2026-10-14 |
