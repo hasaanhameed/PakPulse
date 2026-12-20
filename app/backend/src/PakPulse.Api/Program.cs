@@ -224,6 +224,12 @@ app.MapPost("/topics/{topicId:long}/pipeline", async (long topicId, PipelineQueu
         : Results.Conflict("A run for this topic is already queued or running.");
 });
 
+// "Cancel" on the dashboard: drops a queued run, or stops a running one after its current call (202 either way).
+app.MapPost("/topics/{topicId:long}/pipeline/cancel", (long topicId, PipelineQueue queue) =>
+    queue.Cancel(topicId) == CancelOutcome.NothingToCancel
+        ? Results.Conflict("Nothing is queued or running for this topic.")
+        : Results.Accepted());
+
 // ----- Dashboard -----
 
 // Everything the dashboard shows, in its own shapes (app/frontend/src/lib/types.ts). Default: the newest active topic.

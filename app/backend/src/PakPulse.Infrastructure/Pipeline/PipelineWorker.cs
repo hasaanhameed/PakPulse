@@ -27,9 +27,12 @@ public sealed class PipelineWorker(PipelineQueue queue, IServiceScopeFactory sco
     {
         await CloseInterruptedRunsAsync(stoppingToken);
 
-        await foreach (var (topicId, collectNew, requestedMax) in queue.ReadAllAsync(stoppingToken))
+        await foreach (var job in queue.ReadAllAsync(stoppingToken))
         {
-            queue.Started(topicId);
+            // null: cancelled from the dashboard while it waited in the queue.
+            if (queue.Start(job, stoppingToken) is not { } token) continue;
+            var (topicId, collectNew, requestedMax) = job;
+            var startedAt = DateTime.UtcNow;
             try
             {
                 // A background service lives for the whole app, but the database context is per request ("scoped"),
@@ -40,27 +43,50 @@ public sealed class PipelineWorker(PipelineQueue queue, IServiceScopeFactory sco
 
                 logger.LogInformation("Pipeline for topic {TopicId}: {Mode}", topicId, collectNew ? $"collecting up to {maxPosts} posts" : "filling in");
                 if (collectNew)
-                    await s.GetRequiredService<CollectionRunner>().RunAsync(topicId, maxPosts, isTestRun: false, stoppingToken);
+                    await s.GetRequiredService<CollectionRunner>().RunAsync(topicId, maxPosts, isTestRun: false, token);
                 else
-                    await s.GetRequiredService<PostRefiller>().RunAsync(topicId, stoppingToken);   // shown as the collecting step
-                await s.GetRequiredService<PostCleaner>().RunAsync(topicId, stoppingToken);
-                await s.GetRequiredService<PostLabeller>().RunAsync(topicId, int.MaxValue, isTestRun: false, stoppingToken);
-                await s.GetRequiredService<PostEmbedder>().RunAsync(topicId, stoppingToken);
-                await s.GetRequiredService<NarrativeBuilder>().RunAsync(topicId, stoppingToken);
-                await s.GetRequiredService<BriefWriter>().RunAsync(topicId, stoppingToken);
+                    await s.GetRequiredService<PostRefiller>().RunAsync(topicId, token);   // shown as the collecting step
+                await s.GetRequiredService<PostCleaner>().RunAsync(topicId, token);
+                await s.GetRequiredService<PostLabeller>().RunAsync(topicId, int.MaxValue, isTestRun: false, token);
+                await s.GetRequiredService<PostEmbedder>().RunAsync(topicId, token);
+                await s.GetRequiredService<NarrativeBuilder>().RunAsync(topicId, token);
+                await s.GetRequiredService<BriefWriter>().RunAsync(topicId, token);
                 logger.LogInformation("Pipeline for topic {TopicId}: done", topicId);
             }
             // TaskCanceledException from an HTTP timeout is also an OperationCanceledException; only a real
             // shutdown (stoppingToken) may escape, or the background service would stop the whole app.
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
-                logger.LogError(ex, "Pipeline for topic {TopicId} stopped", topicId);
+                if (token.IsCancellationRequested)
+                {
+                    logger.LogInformation("Pipeline for topic {TopicId}: cancelled from the dashboard", topicId);
+                    await MarkCancelledAsync(topicId, startedAt);
+                }
+                else
+                    logger.LogError(ex, "Pipeline for topic {TopicId} stopped", topicId);
             }
             finally
             {
-                queue.Done(topicId);
+                queue.Done(job);
             }
         }
+    }
+
+    /// <summary>
+    /// A cancelled step records itself as failed with .NET's "operation was canceled" message (or stays "running" if
+    /// it was cut off mid-save). Give this run's unfinished step a clear reason instead, so the timeline shows it.
+    /// </summary>
+    private async Task MarkCancelledAsync(long topicId, DateTime startedAt)
+    {
+        using var scope = scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PakPulseDbContext>();
+        var now = DateTime.UtcNow;
+        await db.PipelineRuns.Where(r => r.TopicId == topicId && r.StartedAt >= startedAt && r.Status != PipelineStatus.Succeeded)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, PipelineStatus.Failed)
+                .SetProperty(r => r.Error, "Cancelled from the dashboard.")
+                .SetProperty(r => r.FinishedAt, r => r.FinishedAt ?? now));
+        await db.CollectionRounds.Where(r => r.TopicId == topicId && r.StartedAt >= startedAt && r.Status == RoundStatus.Running)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, RoundStatus.Failed).SetProperty(r => r.FinishedAt, now));
     }
 
     /// <summary>

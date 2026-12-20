@@ -141,10 +141,30 @@ public class ApifyXCollector(HttpClient http, IOptions<ApifyOptions> options, IL
         // Wait for it to finish. waitForFinish makes Apify hold each check open for up to 60 seconds.
         var deadline = DateTime.UtcNow.AddMinutes(o.TimeoutMinutes);
         var run = started;
-        while (run.GetProperty("status").GetString() is "READY" or "RUNNING")
+        try
         {
-            if (DateTime.UtcNow > deadline) throw new TimeoutException($"Apify run {runId} took longer than {o.TimeoutMinutes} minutes.");
-            run = await SendAsync(HttpMethod.Get, $"actor-runs/{runId}?waitForFinish=60", null, cancellationToken);
+            while (run.GetProperty("status").GetString() is "READY" or "RUNNING")
+            {
+                if (DateTime.UtcNow > deadline) throw new TimeoutException($"Apify run {runId} took longer than {o.TimeoutMinutes} minutes.");
+                run = await SendAsync(HttpMethod.Get, $"actor-runs/{runId}?waitForFinish=60", null, cancellationToken);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Cancelled from the dashboard: an Apify run keeps going (and charging) on its own, so stop it too.
+            decimal spent = 0;
+            try
+            {
+                using var abortTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                var aborted = await SendAsync(HttpMethod.Post, $"actor-runs/{runId}/abort", null, abortTimeout.Token);
+                spent = aborted.TryGetProperty("usageTotalUsd", out var u) && u.ValueKind == JsonValueKind.Number ? u.GetDecimal() : 0;
+                logger.LogInformation("Apify run {RunId} aborted (cancelled), ${Cost}", runId, spent);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Could not abort Apify run {RunId}: stop it in the Apify console", runId);
+            }
+            throw new CollectionFailedException($"Cancelled; Apify run {runId} was stopped (cost ${spent:0.0000}).", spent);
         }
 
         var status = run.GetProperty("status").GetString();
