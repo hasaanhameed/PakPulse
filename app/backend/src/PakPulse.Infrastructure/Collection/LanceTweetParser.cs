@@ -30,7 +30,7 @@ public static class LanceTweetParser
             RawJson = row.GetRawText(),
             Url = Str(row, "url"),
             PostedAt = DateTimeOffset.TryParse(Str(row, "createdAt"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at)
-                ? at.UtcDateTime : null,
+                ? at.UtcDateTime : TweetIds.TimeOf(id),   // the id holds the time when the date is missing
             Text = Str(row, "text") ?? "",
             AuthorPlatformId = Str(row, "authorId") ?? Str(author, "id"),
             AuthorHandle = Str(row, "authorUsername") ?? Str(author, "username"),

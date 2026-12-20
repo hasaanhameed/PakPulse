@@ -29,7 +29,7 @@ public static class XquikTweetParser
             PlatformPostId = id,
             RawJson = row.GetRawText(),
             Url = Str(row, "url"),
-            PostedAt = ParseDate(Str(row, "createdAt")),
+            PostedAt = ParseDate(Str(row, "createdAt")) ?? TweetIds.TimeOf(id),
             Text = Str(row, "text") ?? "",
             AuthorPlatformId = Str(author, "id"),
             AuthorHandle = Str(author, "username"),
