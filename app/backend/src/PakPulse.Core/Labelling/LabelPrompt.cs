@@ -24,7 +24,7 @@ public sealed record ModelLabel(
 /// </summary>
 public static class LabelPrompt
 {
-    public const string Version = "label-v2";
+    public const string Version = "label-v3";
 
     public static string SystemPrompt(string topicName, string? topicDescription) => $"""
         You label social media posts from Pakistan for a public opinion study. Posts are in English, Urdu (Urdu script),
@@ -34,10 +34,16 @@ public static class LabelPrompt
         {topicDescription}
 
         For every post give:
-        - sentiment: the post's overall mood: positive, negative, neutral or mixed.
+        - sentiment: the mood of the post's own tone: positive, negative, neutral or mixed. Judge the writer's tone only,
+          not what the post means for the topic: a warm tribute or proud celebration is positive even when stance is
+          critical or off_topic.
         - emotion: the main emotion: anger, worry, humour, disappointment, hope, or none.
-        - stance: the post's position toward the topic: supportive, critical, neutral, or off_topic if the post is not about the topic
-          (for example "navy blue" clothes, or cricket).
+        - stance: the post's position toward the topic: supportive, critical, neutral, or off_topic if the post is not about the topic.
+          A post is about the topic only if the topic's own subject (the Pakistani institution, policy or issue named above)
+          is part of it. Off-topic examples: "navy blue" clothes, cricket, or another country's military, government or
+          economy with no link to the topic (for example a post only about the Indian Air Force when the topic is the
+          Pakistan Air Force). Posts about other countries are on topic when they involve the topic's subject: a joint
+          exercise, a clash, a deal or a comparison with it.
         - sarcasm_probability: how likely the post is sarcastic or ironic (says the opposite of what it means, mock praise).
           Common signs: praise followed by a complaint ("great drills, now fix the gas"), "wah", "historic" said mockingly,
           comparisons with everyday failures (load shedding, gas, petrol, NADRA), and emoji such as 🙃 or 😂.
