@@ -71,6 +71,14 @@ export async function startCollection(topicId: string, maxPosts: number): Promis
   return send("POST", `/topics/${encodeURIComponent(topicId)}/pipeline?maxPosts=${maxPosts}`);
 }
 
+/**
+ * Runs the pipeline again from a step that failed or didn't start (clean, label, embed, narratives or brief),
+ * without collecting new posts. Each step works on what is already saved.
+ */
+export async function resumeCollection(topicId: string, from: string): Promise<ActionResult> {
+  return send("POST", `/topics/${encodeURIComponent(topicId)}/pipeline/resume?from=${encodeURIComponent(from)}`);
+}
+
 /** Stops a topic's run: drops it if it is still queued, otherwise stops it after the call in progress. */
 export async function cancelCollection(topicId: string): Promise<ActionResult> {
   return send("POST", `/topics/${encodeURIComponent(topicId)}/pipeline/cancel`);

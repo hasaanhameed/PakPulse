@@ -18,10 +18,22 @@ const STEPS: { title: string; detail: string; stages: PipelineRun["stage"][] }[]
 
 type StepState = "done" | "current" | "waiting" | "failed";
 
-/** The runs of the latest pipeline: newest first back to (and including) its "collect" step. */
+// The order the backend runs its stages in, to tell which come before a resumed run's first step.
+const ORDER: PipelineRun["stage"][] = ["collect", "clean", "label", "embed", "narratives", "brief"];
+
+/**
+ * The runs of the latest pipeline: newest first back to (and including) its "collect" step. A resumed run adds
+ * newer runs of the same stages, so only the newest run of each stage counts.
+ */
 function latestPipeline(runs: PipelineRun[]): PipelineRun[] {
   const start = runs.findIndex((r) => r.stage === "collect");
-  return start === -1 ? [] : runs.slice(0, start + 1);
+  if (start === -1) return [];
+  const seen = new Set<PipelineRun["stage"]>();
+  return runs.slice(0, start + 1).filter((r) => {
+    if (seen.has(r.stage)) return false;
+    seen.add(r.stage);
+    return true;
+  });
 }
 
 /** Plain-words reason for a failed step. */
@@ -33,7 +45,7 @@ function explain(error: string | null): string {
     return "The AI's free daily allowance ran out. Posts not labelled yet are picked up by the next run.";
   if (error.includes("too few")) return "Not enough posts yet to find storylines. Collect another round.";
   if (error.includes("No narratives yet")) return "No storylines yet, so there's nothing to brief on. Collect more posts first.";
-  if (error.includes("backend restarted")) return "Stopped because the backend restarted. Collect again to finish.";
+  if (error.includes("backend restarted")) return "Stopped because the backend restarted. Resume to finish.";
   if (error.includes("Cancelled")) return "Cancelled from the dashboard. Posts saved before this step are kept.";
   return error.length > 160 ? `${error.slice(0, 160)}…` : error;
 }
@@ -43,7 +55,16 @@ function minutesAgo(iso: string, now: number): string {
   return mins === 0 ? "just now" : mins === 1 ? "1 min ago" : `${mins} min ago`;
 }
 
-export function PipelineProgress({ pipeline }: { pipeline: NonNullable<Topic["pipeline"]> }) {
+export function PipelineProgress({
+  pipeline,
+  onResume,
+  resuming,
+}: {
+  pipeline: NonNullable<Topic["pipeline"]>;
+  /** Runs the pipeline again from this stage ("collect" means a fresh collection). */
+  onResume: (from: PipelineRun["stage"]) => void;
+  resuming: boolean;
+}) {
   const router = useRouter();
   const [now, setNow] = useState(() => Date.now());
   const active = pipeline.state !== "idle";
@@ -61,12 +82,17 @@ export function PipelineProgress({ pipeline }: { pipeline: NonNullable<Topic["pi
   }, [active, router]);
 
   // While a run is going, only its own steps count: older runs' steps would show a finished or failed run that isn't this one.
+  // A resumed run keeps the earlier steps it builds on, and drops older tries of the steps it runs again.
+  const fromIndex = ORDER.indexOf(pipeline.from);
+  const isOwn = (r: PipelineRun) => pipeline.since !== null && Date.parse(r.startedAt) >= Date.parse(pipeline.since) - 1000;
   const runs =
-    pipeline.state === "queued"
-      ? []
-      : running && pipeline.since
-        ? latestPipeline(pipeline.runs.filter((r) => Date.parse(r.startedAt) >= Date.parse(pipeline.since!) - 1000))
-        : latestPipeline(pipeline.runs);
+    active && fromIndex > 0
+      ? latestPipeline(pipeline.runs.filter((r) => ORDER.indexOf(r.stage) < fromIndex || isOwn(r)))
+      : pipeline.state === "queued"
+        ? []
+        : running && pipeline.since
+          ? latestPipeline(pipeline.runs.filter(isOwn))
+          : latestPipeline(pipeline.runs);
   if (!active && runs.length === 0) return null;   // never collected
 
   const states: StepState[] = STEPS.map((step) => {
@@ -148,7 +174,7 @@ export function PipelineProgress({ pipeline }: { pipeline: NonNullable<Topic["pi
               ? "Done"
               : state === "failed"
                 ? i === stoppedBefore
-                  ? "Didn't start: the run stopped before this step. Collect again to finish."
+                  ? "Didn't start: the run stopped before this step."
                   : explain(failedRun?.error ?? null)
                 : state === "current"
                   ? i === 2 && label?.itemsIn
@@ -164,6 +190,16 @@ export function PipelineProgress({ pipeline }: { pipeline: NonNullable<Topic["pi
               <div className={styles.text}>
                 <span className={styles.stepTitle}>{step.title}</span>
                 <span className={styles.status}>{status}</span>
+                {state === "failed" && !active && (
+                  <button
+                    type="button"
+                    className={`btn ${styles.resume}`}
+                    onClick={() => onResume(step.stages[0])}
+                    disabled={resuming}
+                  >
+                    {resuming ? "Starting…" : i === 0 ? "Try again" : "Resume"}
+                  </button>
+                )}
               </div>
             </li>
           );

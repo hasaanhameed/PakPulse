@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { cancelCollection, createTopic, saveTopic, startCollection } from "@/app/actions";
+import { cancelCollection, createTopic, resumeCollection, saveTopic, startCollection } from "@/app/actions";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { ACCOUNT_CATEGORY_LABEL, KEYWORD_LANGUAGES, LANGUAGE_LABEL } from "@/lib/labels";
 import type { KeyAccount, KeywordLanguage, Topic } from "@/lib/types";
@@ -142,6 +142,16 @@ function TopicForm({
     setCancelling(false);   // a new run: forget an earlier run's cancel
     setCollect("starting");
     const result = await startCollection(topic.id, postsWanted);
+    setError(result.message);
+    setCollect(result.ok ? "idle" : "failed");
+  };
+
+  // "Resume" under a failed step. A failed collection is simply collected again, with the slider's value.
+  const resumeRun = async (from: string) => {
+    if (from === "collect") return runCollection();
+    setCancelling(false);
+    setCollect("starting");
+    const result = await resumeCollection(topic.id, from);
     setError(result.message);
     setCollect(result.ok ? "idle" : "failed");
   };
@@ -421,7 +431,9 @@ function TopicForm({
               ))}
             </ol>
 
-            {topic.pipeline && <PipelineProgress pipeline={topic.pipeline} />}
+            {topic.pipeline && (
+              <PipelineProgress pipeline={topic.pipeline} onResume={resumeRun} resuming={collect === "starting"} />
+            )}
 
             {postsSlider}
 

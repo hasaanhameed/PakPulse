@@ -176,6 +176,12 @@
   color: var(--kiln);
 }
 
+/* "Resume" / "Try again" under a failed step: runs the pipeline again from that step */
+.resume {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .event[data-state="current"] .dot::after {
     animation: none;
