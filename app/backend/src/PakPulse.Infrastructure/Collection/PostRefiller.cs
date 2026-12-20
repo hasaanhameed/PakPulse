@@ -52,7 +52,7 @@ public class PostRefiller(PakPulseDbContext db, ISourceCollector collector, ICon
             await db.SaveChangesAsync(CancellationToken.None);
             throw;
         }
-        var byId = found.Where(p => p.Text.Length > 0).ToDictionary(p => p.PlatformPostId);
+        var byId = found.Where(p => p.Text.Length > 0).GroupBy(p => p.PlatformPostId).ToDictionary(g => g.Key, g => g.First());
 
         int filled = 0;
         foreach (var post in empty)

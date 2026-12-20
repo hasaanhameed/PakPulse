@@ -71,9 +71,20 @@ public class ApifyXCollector(HttpClient http, IOptions<ApifyOptions> options, IL
             var empty = posts.Where(p => p.Text.Length == 0 && p.Url != null).ToList();
             if (empty.Count > 0)
             {
-                var (filled, lookupCost) = await LookupAsync(empty.Select(p => p.Url!).ToList(), cancellationToken);
-                cost += lookupCost;
-                var byId = filled.Where(p => p.Text.Length > 0).ToDictionary(p => p.PlatformPostId);
+                // The search is already paid for: if filling in fails, keep its results as they are.
+                List<CollectedPost> filled;
+                try
+                {
+                    (filled, var lookupCost) = await LookupAsync(empty.Select(p => p.Url!).ToList(), cancellationToken);
+                    cost += lookupCost;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                {
+                    if (ex is CollectionFailedException f) cost += f.CostUsd;
+                    logger.LogWarning(ex, "Filling in {Empty} empty tweets failed; keeping the search results unfilled", empty.Count);
+                    filled = [];
+                }
+                var byId = filled.Where(p => p.Text.Length > 0).GroupBy(p => p.PlatformPostId).ToDictionary(g => g.Key, g => g.First());
                 posts = posts.Select(p => byId.GetValueOrDefault(p.PlatformPostId) ?? p).ToList();
                 logger.LogInformation("Filled in {Filled} of {Empty} empty tweets by link", empty.Count(p => byId.ContainsKey(p.PlatformPostId)), empty.Count);
             }
