@@ -16,7 +16,7 @@
   display: grid;
   grid-template-columns: auto auto;
   align-items: center;
-  gap: 4px 10px;
+  gap: 4px 6px;
   width: fit-content;
   padding: 0 8px 0 6px;
   color: var(--on-forest);
@@ -33,7 +33,9 @@
 /* The curved line under the logo: spans the mark and the name */
 .swoosh {
   grid-column: 1 / -1;
-  width: 100%;
+  /* width 0 + min-width 100%: the line takes the logo's width instead of widening it (an SVG is 300px by default) */
+  width: 0;
+  min-width: 100%;
   height: 12px;
   margin-top: -2px;
   color: var(--leaf);
