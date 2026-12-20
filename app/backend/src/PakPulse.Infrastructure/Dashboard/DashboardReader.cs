@@ -18,7 +18,7 @@ public sealed record EngagementView(long Likes, long Reposts, long Replies);
 public sealed record PostView(string Id, string Platform, string Language, string Text, DateTime? PostedAt, string? SnapshotId,
     string? NarrativeId, EngagementView Engagement, string? SourceUrl, bool UsedContext, PostLabelsView Labels);
 public sealed record SnapshotView(string Id, string Label, DateTime? CollectedAt, DateTime? WindowStart, int Posts,
-    Dictionary<string, int> ByStance, Dictionary<string, int> ByPlatform);
+    Dictionary<string, int> ByStance);
 public sealed record AccountView(string Platform, string Handle, string Category);
 public sealed record PipelineRunView(string Stage, string Status, DateTime StartedAt, DateTime? FinishedAt, int? ItemsIn, int? ItemsOut, string? Error);
 /// <summary>State: "running", "queued" (waiting behind another topic) or "idle". Since: when the running pipeline started.</summary>
@@ -32,7 +32,7 @@ public sealed record TotalsView(int Posts, Dictionary<string, int> Stance, Dicti
     Dictionary<string, int> Emotion, int SarcasmLikely, int ReviewQueue);
 public sealed record VolumeBinView(DateTime Start, int Supportive, int Neutral, int Critical);
 public sealed record OverviewView(TotalsView Totals, Dictionary<string, Dictionary<string, int>> StanceByLanguage,
-    Dictionary<string, Dictionary<string, int>> StanceByPlatform, List<VolumeBinView> Volume);
+    List<VolumeBinView> Volume);
 public sealed record BriefItemView(string Text, List<string> Cites);
 public sealed record BriefSectionView(string Heading, List<BriefItemView> Items);
 public sealed record BriefView(string Id, string Date, string? SnapshotId, DateTime GeneratedAt, List<BriefSectionView> Sections);
@@ -52,7 +52,6 @@ public class DashboardReader(PakPulseDbContext db, IOptions<LabellingOptions> la
     private static readonly string[] Sentiments = ["positive", "neutral", "negative"];
     private static readonly string[] Emotions = ["anger", "worry", "disappointment", "humour", "hope", "none"];
     private static readonly string[] Languages = ["en", "ur", "roman_ur", "mixed", "other"];
-    private static readonly string[] Platforms = ["x", "instagram", "threads"];
     private static readonly TimeSpan Pakistan = TimeSpan.FromHours(5);   // volume bins start at 00:00, 06:00... Pakistan time
 
     /// <summary>The topic to show: the given one, or else the newest active topic. Null if there is none.</summary>
@@ -120,7 +119,7 @@ public class DashboardReader(PakPulseDbContext db, IOptions<LabellingOptions> la
             var inRound = all.Where(i => posts[i].Rounds.Contains(r.Id)).ToList();
             return new SnapshotView($"r{r.Id}", $"Round {rounds.IndexOf(r) + 1}", r.FinishedAt,
                 inRound.Select(i => posts[i].PostedAt).Min(), inRound.Count,
-                Count(inRound, Stances, StanceOf), Count(inRound, Platforms, i => Snake(posts[i].Platform)));
+                Count(inRound, Stances, StanceOf));
         }).ToList();
 
         var topicView = new TopicView(topic.Id.ToString(), topic.Name, topic.Description ?? "",
@@ -143,7 +142,6 @@ public class DashboardReader(PakPulseDbContext db, IOptions<LabellingOptions> la
             .ToList();
         var overview = new OverviewView(totals,
             Languages.ToDictionary(l => l, l => Count(all.Where(i => LanguageOf(i) == l), Stances, StanceOf)),
-            Platforms.ToDictionary(p => p, p => Count(all.Where(i => Snake(posts[i].Platform) == p), Stances, StanceOf)),
             volume);
 
         // Narratives
