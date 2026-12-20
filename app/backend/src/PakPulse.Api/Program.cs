@@ -49,7 +49,7 @@ app.MapPost("/topics", async (NewTopic body, PakPulseDbContext db) =>
     if (string.IsNullOrWhiteSpace(body.Name)) return Results.BadRequest("The topic needs a name.");
     var keywords = (body.Keywords ?? []).Where(k => !string.IsNullOrWhiteSpace(k.Keyword)).ToList();
     if (keywords.Any(k => k.Language is not (Language.En or Language.Ur or Language.RomanUr)))
-        return Results.BadRequest("Keywords must be en, ur or roman_ur.");
+        return Results.BadRequest("Keywords must be English, Urdu or Roman Urdu.");
     var topic = new Topic
     {
         Name = body.Name.Trim(),
@@ -217,7 +217,7 @@ app.MapPost("/posts/{postId:long}/review", async (long postId, ReviewInput body,
 // maxPosts (100 to 1000, from the dashboard's slider): most posts to collect; without it, Collection:MaxPostsPerRound.
 app.MapPost("/topics/{topicId:long}/pipeline", async (long topicId, PipelineQueue queue, PakPulseDbContext db, bool collect = true, int? maxPosts = null) =>
 {
-    if (maxPosts is < 100 or > 1000) return Results.BadRequest("maxPosts must be between 100 and 1000.");
+    if (maxPosts is < 100 or > 1000) return Results.BadRequest("Posts to fetch must be between 100 and 1,000.");
     if (!await db.Topics.AnyAsync(t => t.Id == topicId)) return Results.NotFound($"Topic {topicId} not found.");
     return queue.TryEnqueue(topicId, collect, maxPosts)
         ? Results.Accepted()
