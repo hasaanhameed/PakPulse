@@ -155,8 +155,10 @@ public class NarrativeBuilder(PakPulseDbContext db, ILlmClient llm, IOptions<Gro
         }
         catch (Exception ex)
         {
+            var spend = db.ChangeTracker.Entries<SpendEntry>().Select(e => e.Entity).ToList();   // naming calls already paid for
             db.ChangeTracker.Clear();
             db.Attach(run);
+            db.SpendEntries.AddRange(spend.Select(e => { e.Id = 0; return e; }));
             run.Status = PipelineStatus.Failed;
             run.Error = ex.Message;
             run.FinishedAt = DateTime.UtcNow;
