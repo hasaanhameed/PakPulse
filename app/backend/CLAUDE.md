@@ -2,7 +2,7 @@
 
 > **Purpose:** Rules and context for any work on the ASP.NET Core backend (API + collector jobs).
 
-**Related docs:** [Root guide](../../CLAUDE.md) · [Architecture](../../docs/ARCHITECTURE.md) · [Decisions](../../docs/DECISIONS.md) · [Flow](../../docs/FLOW.md) · [Progress](../../docs/PROGRESS.md) · [Notes](../../docs/NOTES.md) · [Frontend design](../frontend/DESIGN.md)
+**Related docs:** [Root guide](../../CLAUDE.md) · [Architecture](../../docs/ARCHITECTURE.md) · [Decisions](../../docs/DECISIONS.md) · [Flow](../../docs/FLOW.md) · [Progress](../../docs/PROGRESS.md) · [Notes](../../docs/NOTES.md) · [Setup](../../docs/SETUP.md) · [Frontend design](../frontend/DESIGN.md)
 
 ---
 

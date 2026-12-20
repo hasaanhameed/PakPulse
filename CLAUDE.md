@@ -2,7 +2,7 @@
 
 > **Purpose:** The entry point for Claude Code. Read this first in every session.
 
-**Related docs:** [README](README.md) · [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) · [Flow](docs/FLOW.md) · [Progress](docs/PROGRESS.md) · [Notes](docs/NOTES.md) · [Backend guide](app/backend/CLAUDE.md) · [Frontend design](app/frontend/DESIGN.md)
+**Related docs:** [README](README.md) · [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) · [Flow](docs/FLOW.md) · [Progress](docs/PROGRESS.md) · [Notes](docs/NOTES.md) · [Setup](docs/SETUP.md) · [Backend guide](app/backend/CLAUDE.md) · [Frontend design](app/frontend/DESIGN.md)
 
 ---
 
@@ -28,6 +28,7 @@ PakPulse is a social media listening and analysis system built by **InfinityX Di
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (D-001 onwards): the "why" | **Before any work**, and when making a new decision |
 | [docs/PROGRESS.md](docs/PROGRESS.md) | Status, milestones, budget, open questions | **Before any work**, and when status changes |
 | [docs/NOTES.md](docs/NOTES.md) | Findings from building it: scraper quirks, AI limits, fixes, gotchas | **Before any work** on collection, labelling, narratives or the dashboard; add new findings here |
+| [docs/SETUP.md](docs/SETUP.md) | Tools, keys (user secrets), the embedding model, running it, spending limits | Setting up a laptop, or adding a new key or setting |
 | [docs/FLOW.md](docs/FLOW.md) | Pipeline and data flow, human review loop, failure handling | Working on collection, analysis or reporting |
 | [docs/DATABASE.md](docs/DATABASE.md) | Tables, allowed values, how to change the schema, connecting to Supabase | **Before any database or backend work** |
 | [app/backend/CLAUDE.md](app/backend/CLAUDE.md) | Backend conventions and stack | **Before any backend work** |

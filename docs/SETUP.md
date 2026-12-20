@@ -1,0 +1,99 @@
+# PakPulse — Setup
+
+> **Purpose:** Everything to install and configure before running PakPulse on a laptop, in order. About 30 minutes the first time.
+
+**Related docs:** [Notes](NOTES.md) · [Progress](PROGRESS.md) · [Backend guide](../app/backend/CLAUDE.md) · [Frontend design](../app/frontend/DESIGN.md) · [Database](DATABASE.md) · [Root guide](../CLAUDE.md)
+
+---
+
+## 1. Install
+
+| Tool | Version | Check with |
+|---|---|---|
+| .NET SDK | 10 | `dotnet --version` |
+| Node.js | 20.9 or newer | `node -v` |
+| Git | any recent | `git --version` |
+
+## 2. Get the keys
+
+Each developer keeps their own copy of these on their own laptop. **Never put them in the repo, a `.env` file that gets committed, or chat.**
+
+| Secret name | What it's for | Where to get it | Cost |
+|---|---|---|---|
+| `ConnectionStrings:PakPulse` | The Supabase database | Ask Hasaan for the password. The format is in the [Backend guide](../app/backend/CLAUDE.md) | Free plan |
+| `Groq:ApiKey` | AI labelling, narrative names, the brief | Ask Hasaan, or make your own free key at [console.groq.com](https://console.groq.com) | Free plan (about 1,400 posts a day) |
+| `Apify:Token` | Collecting X posts | Ask Hasaan, or make your own free [Apify](https://apify.com) account and copy its API token | Free plan, $5 of credit a month |
+
+**Not needed yet:** an OpenRouter key, for testing other AI models (see [Waiting on decisions](#7-waiting-on-decisions)). The code doesn't use it yet.
+
+## 3. Store the keys (user secrets)
+
+From `app/backend/src/PakPulse.Api`:
+
+```
+dotnet user-secrets set "ConnectionStrings:PakPulse" "<connection string>"
+dotnet user-secrets set "Groq:ApiKey" "<key>"
+dotnet user-secrets set "Apify:Token" "<token>"
+```
+
+**What this is:** .NET [user secrets](https://learn.microsoft.com/en-us/aspnet/core/security/app-secrets) store settings in a file in your Windows profile (`%APPDATA%\Microsoft\UserSecrets\`), outside the repo, and the backend reads them as if they were in `appsettings.json`. It is like a FastAPI `.env` file that can never be committed by accident.
+
+`dotnet user-secrets list` shows what is set. It prints the values, so don't share its output.
+
+## 4. Download the embedding model (one time, 475 MB)
+
+The narratives step runs an open-source model on your laptop.
+
+1. Open the `onnx` folder of [intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small/tree/main/onnx).
+2. Download `model.onnx` and `sentencepiece.bpe.model`.
+3. Put both in `C:\Users\<you>\.pakpulse\models\multilingual-e5-small\` (the folder `Embeddings:ModelDir` points to).
+
+Without it, everything works except the narratives step, which fails with a clear message on the timeline.
+
+## 5. Run it
+
+**Backend** (first):
+
+```
+cd app/backend
+dotnet run --project src/PakPulse.Api
+```
+
+It runs at http://localhost:5186. Open http://localhost:5186/health/db: it should say `"Database connection OK"`.
+
+**Dashboard** (second terminal):
+
+```
+cd app/frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:3000 and pick a topic in the sidebar. You should see the five demo topics with their posts, narratives and briefs.
+
+The dashboard finds the backend at http://localhost:5186 by default. Only if the backend runs elsewhere, put `PAKPULSE_API_URL=<address>` in `app/frontend/.env.local` (never committed).
+
+## 6. Settings and spending limits
+
+Non-secret settings live in `app/backend/src/PakPulse.Api/appsettings.json`. The ones you're most likely to touch:
+
+| Setting | Now | What it does |
+|---|---|---|
+| `Collection:MaxPostsPerRound` | 150 | Most posts one "Collect now" round fetches |
+| `Apify:MaxChargeUsdPerRun` | 1.0 | Hard cap on what one Apify run may cost |
+| `Groq:Model` / `Groq:StrongModel` | `openai/gpt-oss-20b` / `openai/gpt-oss-120b` | Model for labels / for narrative names and the brief |
+| `Labelling:ReviewThreshold` | 0.6 | Labels less sure than this go to the review queue |
+| `Budget:UsdToPkrRate` | 278 | Rate used to show spend in rupees |
+
+**Money rules:** "Collect now" costs a few cents on Apify and uses Groq's free daily allowance. Don't upgrade any plan, add a card, or raise a cap without Hasaan's OK (total budget about Rs 2,000). If the backend stops during a collection, the Apify run keeps going: stop it in the Apify console.
+
+## 7. Waiting on decisions
+
+Not setup steps, but settle these before changing the labelling (details in [Progress → Open questions](PROGRESS.md#open-questions)):
+
+1. **Label definitions** (open question 17): is factual good news (a price cut, an IMF tranche arriving) *neutral* or *supportive*? Is regional maritime news that doesn't involve Pakistan's navy *neutral* or *off-topic*?
+2. **Which AI model to test next** (open question 18): the plan is $5 of OpenRouter credit to compare GPT-6 Luna, Claude Haiku 5.5 and Gemini against the current model on the 330-post answer key ([Notes → AI labelling](NOTES.md#ai-labelling-groq)). Hasaan's call.
+
+## When something goes wrong
+
+Known problems and fixes (font errors, "Can't reach the backend", scraper limits, Groq's daily limit) are in [Notes](NOTES.md).

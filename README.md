@@ -2,7 +2,7 @@
 
 > **Purpose:** An overview of PakPulse for people new to the project.
 
-**Related docs:** [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) · [Flow](docs/FLOW.md) · [Progress](docs/PROGRESS.md) · [Notes](docs/NOTES.md) · [Claude Code guide](CLAUDE.md)
+**Related docs:** [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) · [Flow](docs/FLOW.md) · [Progress](docs/PROGRESS.md) · [Notes](docs/NOTES.md) · [Setup](docs/SETUP.md) · [Claude Code guide](CLAUDE.md)
 
 ---
 
@@ -58,7 +58,7 @@ The dashboard talks to the backend API. The backend runs the collectors, stores 
 
 ## Getting started
 
-Step by step (secrets, the embedding model download, running the backend and the dashboard): [Notes → Start here](docs/NOTES.md#start-here-rohail-2026-12-20).
+Step by step (tools, keys, the embedding model download, running the backend and the dashboard, spending limits): [Setup](docs/SETUP.md).
 
 In short: set the user secrets, then `dotnet run --project src/PakPulse.Api` in `app/backend` and `npm run dev` in `app/frontend`, and open http://localhost:3000.
 
@@ -66,6 +66,7 @@ In short: set the user secrets, then `dotnet run --project src/PakPulse.Api` in 
 
 | Doc | What it covers |
 |---|---|
+| [docs/SETUP.md](docs/SETUP.md) | What to install and configure before running it |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, data sources, storage, AI layer, costs, risks |
 | [docs/FLOW.md](docs/FLOW.md) | How data moves through the system |
 | [docs/DATABASE.md](docs/DATABASE.md) | The tables, and how to change and connect to the database |
