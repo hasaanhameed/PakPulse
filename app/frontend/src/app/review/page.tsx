@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { InfoTip } from "@/components/InfoTip";
 import { PageHeader } from "@/components/PageHeader";
-import { getOverview, getReviewQueue } from "@/lib/api";
+import { getOverview, getReviewQueue, getTopic } from "@/lib/api";
 import { REVIEW_THRESHOLD } from "@/lib/config";
 import { formatNumber } from "@/lib/format";
 import { ReviewQueue } from "./ReviewQueue";
@@ -11,11 +11,12 @@ export const metadata: Metadata = { title: "Review queue" };
 
 export default async function ReviewPage({ searchParams }: { searchParams: Promise<{ post?: string }> }) {
   const { post } = await searchParams;
-  const [queue, overview] = await Promise.all([getReviewQueue(), getOverview()]);
+  const [queue, overview, topic] = await Promise.all([getReviewQueue(), getOverview(), getTopic()]);
 
   return (
     <div>
       <PageHeader
+        eyebrow={topic.name}
         title="Review queue"
         meta={
           <>

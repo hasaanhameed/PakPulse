@@ -4,7 +4,7 @@ import Link from "next/link";
 import { AutoSubmitForm } from "@/components/AutoSubmitForm";
 import { PageHeader } from "@/components/PageHeader";
 import { PostCard } from "@/components/PostCard";
-import { getNarratives, getPosts, parsePostFilters } from "@/lib/api";
+import { getNarratives, getPosts, getTopic, parsePostFilters } from "@/lib/api";
 import { REVIEW_THRESHOLD } from "@/lib/config";
 import { formatNumber } from "@/lib/format";
 import {
@@ -53,7 +53,7 @@ function Select({
 
 export default async function PostsPage({ searchParams }: { searchParams: SearchParams }) {
   const filters = parsePostFilters(await searchParams);
-  const [result, narratives] = await Promise.all([getPosts(filters), getNarratives("size")]);
+  const [result, narratives, topic] = await Promise.all([getPosts(filters), getNarratives("size"), getTopic()]);
   const narrativeTitle = (id: string | null) => (id ? narratives.find((n) => n.id === id)?.title ?? null : null);
   const active = Object.entries(filters).filter(([k, v]) => v !== undefined && k !== "page" && k !== "sort");
   const pageHref = (page: number): string => postsHref({ ...filters, page } as PostFilters);
@@ -61,6 +61,7 @@ export default async function PostsPage({ searchParams }: { searchParams: Search
   return (
     <div>
       <PageHeader
+        eyebrow={topic.name}
         title="Posts"
         meta="Filter to see the posts behind any number."
       />

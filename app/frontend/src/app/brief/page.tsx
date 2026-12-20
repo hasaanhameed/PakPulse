@@ -30,6 +30,7 @@ export default async function BriefPage({ searchParams }: { searchParams: Promis
   return (
     <div>
       <PageHeader
+        eyebrow={topic.name}
         title={`Brief for ${formatDate(brief.date)}`}
         meta={
           <>

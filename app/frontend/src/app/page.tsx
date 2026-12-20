@@ -47,7 +47,7 @@ export default async function OverviewPage() {
   if (rounds.length === 0 || totals.posts === 0) {
     return (
       <div>
-        <PageHeader title="Overview" meta={topic.name} />
+        <PageHeader eyebrow="Overview" title={topic.name} />
         <div className={statusStyles.status}>
           <h2 className={statusStyles.title}>No posts for this topic yet</h2>
           <p className="muted">
@@ -79,8 +79,10 @@ export default async function OverviewPage() {
 
   return (
     <div>
+      {/* The topic is the title: everything on this page is about this one topic, not all topics. */}
       <PageHeader
-        title="Overview"
+        eyebrow="Overview"
+        title={topic.name}
         meta={<span className="tabular">Round {rounds.length} collected {formatDateTime(last.collectedAt)} PKT</span>}
         actions={
           <Link href="/brief" className="btn btn-primary">

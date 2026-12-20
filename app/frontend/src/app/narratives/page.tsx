@@ -31,6 +31,7 @@ export default async function NarrativesPage({
   return (
     <div>
       <PageHeader
+        eyebrow={topic.name}
         title="Narratives"
         meta={`${narratives.length} narratives across ${topic.snapshots.length} collection rounds. Change compares the last two rounds.`}
         actions={
