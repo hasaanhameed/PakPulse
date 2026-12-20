@@ -37,7 +37,7 @@ Chosen by Rohail on 2026-10-22 from three light mock-ups (A: Linen refined, **B:
 
 - **One light theme with a dark green frame.** Linen pages and Card panels, framed by two Forest night surfaces: the **sidebar** and the overview's **pulse band**. Nothing else is dark.
 - **No dark mode.** A full dark "monitoring console" version was tried on 2026-10-22 and rejected because it looked AI-generated. Do not reintroduce it.
-- **The pulse line is the signature.** The overview opens with total posts per 6-hour window drawn as one heartbeat-like line on the Forest night band, echoing the logo ([PulseChart.tsx](src/components/PulseChart.tsx)). Narrative rows repeat it as small trend lines ([Sparkline.tsx](src/components/Sparkline.tsx)).
+- **The pulse band leads the overview.** It shows the total posts analysed and **posts per day for the 7 days up to the latest collection** (Pakistan time), as one column per day on the Forest night band: dates along the bottom, round count gridlines, the busiest day's count on its column, and each day's count and stance split on hover or keyboard focus. Older stragglers are summed in a note under the chart ([PulseChart.tsx](src/components/PulseChart.tsx)). It replaced a heartbeat-like line of 6-hour windows with round markers, which had no dates or counts and spaced its points unevenly in time; Hasaan found it confusing (2026-12-20). Narrative rows still show small trend lines ([Sparkline.tsx](src/components/Sparkline.tsx)).
 - **Numbers in monospace.** Every count, percentage, time and score uses IBM Plex Mono through the `.tabular` class, so figures line up and read like instrument readouts. Words stay in IBM Plex Sans. No serif anywhere.
 - **Figures get the shape that suits them,** not a row of identical boxes: e.g. critical share with a bar per round, sarcasm with its caveat, the fastest-growing narrative with its change.
 - **Corners:** 2px on bars and swatches, 4px on buttons, chips and inputs, 6px on panels and cards (`--radius-sm`, `--radius`, `--radius-lg`).
@@ -150,7 +150,7 @@ The mark is a single line: a heartbeat runs in from the left and becomes the P. 
 | Framework | Next.js 16 ([D-009](../../docs/DECISIONS.md#d-009-frontend-framework-is-nextjs)) |
 | Router (App vs Pages) | App Router ([D-019](../../docs/DECISIONS.md#d-019-frontend-stack-app-router-css-modules-recharts)) |
 | Node version | 20.9 or later (Next.js minimum). Developed on Node 24. |
-| Charts | Hand-drawn SVG and CSS bars (pulse line, sparklines, proportion bars, round columns). No chart library: Recharts was removed on 2026-10-22 ([D-022](../../docs/DECISIONS.md#d-022-dashboard-look-the-forest-frame)) |
+| Charts | Hand-drawn SVG and CSS bars (posts-per-day columns, sparklines, proportion bars, round columns). No chart library: Recharts was removed on 2026-10-22 ([D-022](../../docs/DECISIONS.md#d-022-dashboard-look-the-forest-frame)) |
 | Styling / component library | CSS Modules plus CSS variables. No component library ([D-019](../../docs/DECISIONS.md#d-019-frontend-stack-app-router-css-modules-recharts)) |
 | Fonts | IBM Plex Sans (interface), IBM Plex Mono (numbers, times and scores), Noto Nastaliq Urdu (Urdu script). No serif |
 | Auth / login | **TBD — to confirm with the team** |
