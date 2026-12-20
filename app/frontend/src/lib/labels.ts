@@ -8,6 +8,7 @@ export const SENTIMENTS: Sentiment[] = ["positive", "neutral", "negative"];
 export const EMOTIONS: Emotion[] = ["anger", "worry", "disappointment", "humour", "hope", "none"];
 export const LANGUAGES: Language[] = ["en", "ur", "roman_ur", "mixed", "other"];
 export const KEYWORD_LANGUAGES: KeywordLanguage[] = ["en", "ur", "roman_ur"];
+export const PLATFORMS: Platform[] = ["x", "youtube"];
 
 export const STANCE_META: Record<Stance, { label: string; token: string }> = {
   supportive: { label: "Supportive", token: "--indus" },
@@ -49,6 +50,7 @@ export const LANGUAGE_TAG: Record<Language, string> = {
 
 export const PLATFORM_LABEL: Record<Platform, string> = {
   x: "X",
+  youtube: "YouTube",
 };
 
 export const ACCOUNT_CATEGORY_LABEL: Record<KeyAccount["category"], string> = {

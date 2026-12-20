@@ -4,9 +4,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { cancelCollection, createTopic, resumeCollection, saveTopic, startCollection } from "@/app/actions";
+import { PlatformIcon } from "@/components/PlatformIcon";
 import { formatDateTime, formatNumber } from "@/lib/format";
-import { ACCOUNT_CATEGORY_LABEL, KEYWORD_LANGUAGES, LANGUAGE_LABEL } from "@/lib/labels";
-import type { KeyAccount, KeywordLanguage, PipelineRun, Topic } from "@/lib/types";
+import { ACCOUNT_CATEGORY_LABEL, KEYWORD_LANGUAGES, LANGUAGE_LABEL, PLATFORM_LABEL, PLATFORMS } from "@/lib/labels";
+import type { KeyAccount, KeywordLanguage, PipelineRun, Platform, Topic } from "@/lib/types";
 import { PipelineProgress } from "./PipelineProgress";
 import styles from "./topic.module.css";
 
@@ -341,7 +342,8 @@ function TopicForm({
               Key accounts
             </h2>
             <p className="section-note">
-              X accounts of official handles, news outlets and analysts whose posts are collected. Accounts are a
+              X accounts and YouTube channels of official handles, news outlets and analysts. On X their posts are
+              collected; on YouTube, comments on their recent videos that mention a keyword. Accounts are a
               collection source only. PakPulse reports on narratives, never on individual people.
             </p>
           </div>
@@ -349,6 +351,7 @@ function TopicForm({
             <table className={styles.table}>
               <thead>
                 <tr>
+                  <th scope="col">Platform</th>
                   <th scope="col">Handle</th>
                   <th scope="col">Type</th>
                   <th scope="col">
@@ -359,6 +362,12 @@ function TopicForm({
               <tbody>
                 {accounts.map((a) => (
                   <tr key={`${a.platform}${a.handle}`}>
+                    <td>
+                      <span className={styles.platform}>
+                        <PlatformIcon platform={a.platform} />
+                        {PLATFORM_LABEL[a.platform]}
+                      </span>
+                    </td>
                     <td className={styles.handle}>{a.handle}</td>
                     <td>{ACCOUNT_CATEGORY_LABEL[a.category]}</td>
                     <td className={styles.rowAction}>
@@ -379,6 +388,20 @@ function TopicForm({
             </table>
           </div>
           <div className={styles.accountAdd}>
+            <label>
+              <span className="field-label">Platform</span>
+              <select
+                className="select"
+                value={newAccount.platform}
+                onChange={(e) => setNewAccount({ ...newAccount, platform: e.target.value as Platform })}
+              >
+                {PLATFORMS.map((p) => (
+                  <option key={p} value={p}>
+                    {PLATFORM_LABEL[p]}
+                  </option>
+                ))}
+              </select>
+            </label>
             <label className={styles.grow}>
               <span className="field-label">Handle</span>
               <input

@@ -1,8 +1,8 @@
 // Shapes the dashboard gets from the backend API (GET /dashboard, built by DashboardReader in the backend).
 // Label values are the database's codes, e.g. "roman_ur". Collection rounds are called snapshots here.
 
-/** PakPulse collects from X only (Instagram and Threads were dropped on 2026-12-20). */
-export type Platform = "x";
+/** PakPulse collects X posts and YouTube comments (Instagram and Threads were dropped on 2026-12-20). */
+export type Platform = "x" | "youtube";
 /** `roman_ur` is Roman Urdu (Urdu written in Latin script); `mixed` is a post that mixes languages. */
 export type Language = "en" | "ur" | "roman_ur" | "mixed" | "other";
 /** Keywords are only in these three. */
@@ -162,6 +162,7 @@ export interface PostFilters {
   sentiment?: Sentiment;
   emotion?: Emotion;
   language?: Language;
+  platform?: Platform;
   sarcasm?: "likely" | "unlikely";
   confidence?: "low";
   narrative?: string;

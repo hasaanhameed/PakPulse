@@ -15,11 +15,11 @@ export function engagementOf(post: Post): number {
   return post.engagement.likes + post.engagement.reposts + post.engagement.replies;
 }
 
-/** "1,470 likes · 466 reposts · 121 replies". */
+/** "1,470 likes · 466 reposts · 121 replies". YouTube comments have no reposts, so they are left out there. */
 export function engagementText(post: Post): string {
   const n = (v: number) => v.toLocaleString("en-GB");
   const parts = [`${n(post.engagement.likes)} likes`];
-  parts.push(`${n(post.engagement.reposts)} reposts`);
+  if (post.platform !== "youtube") parts.push(`${n(post.engagement.reposts)} reposts`);
   parts.push(`${n(post.engagement.replies)} replies`);
   return parts.join(" · ");
 }

@@ -9,6 +9,13 @@ const PATHS: Record<Platform, React.ReactNode> = {
       <path d="M9 9l6 6M15 9l-6 6" />
     </>
   ),
+  // YouTube: a play triangle in a wide rounded rectangle.
+  youtube: (
+    <>
+      <rect x="2.5" y="5.5" width="19" height="13" rx="4" />
+      <path d="M10 9.5v5l4.5-2.5z" />
+    </>
+  ),
 };
 
 export function PlatformIcon({ platform, size = 14 }: { platform: Platform; size?: number }) {

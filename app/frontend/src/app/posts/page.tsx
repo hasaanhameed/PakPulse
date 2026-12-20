@@ -12,6 +12,8 @@ import {
   EMOTIONS,
   LANGUAGE_LABEL,
   LANGUAGES,
+  PLATFORM_LABEL,
+  PLATFORMS,
   SENTIMENT_META,
   SENTIMENTS,
   STANCE_META,
@@ -100,6 +102,12 @@ export default async function PostsPage({ searchParams }: { searchParams: Search
           label="Language"
           value={filters.language}
           options={LANGUAGES.map((l) => ({ value: l, label: LANGUAGE_LABEL[l] }))}
+        />
+        <Select
+          name="platform"
+          label="Platform"
+          value={filters.platform}
+          options={PLATFORMS.map((p) => ({ value: p, label: PLATFORM_LABEL[p] }))}
         />
         <Select
           name="sarcasm"

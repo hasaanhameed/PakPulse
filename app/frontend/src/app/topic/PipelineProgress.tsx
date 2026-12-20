@@ -44,6 +44,10 @@ function explain(error: string | null): string {
   if (!error) return "The step stopped without a reason. Resume to try again.";
   if (error.includes("returned no tweets") || error.includes("busy"))
     return "X didn't return any posts: the collection service was busy. Try again later; failed tries cost about half a cent.";
+  if (error.includes("YouTube's free daily quota"))
+    return "YouTube's free daily allowance is used up. Try again tomorrow; it resets at about 1 p.m. Pakistan time.";
+  if (error.includes("YouTube API refused the key"))
+    return "YouTube didn't accept the API key. Check the YouTube key in the secrets file, then try again.";
   if (error.includes("credit is used up"))
     return "The AI service has run out of credit. Posts not labelled yet are picked up once it is topped up.";
   if (error.includes("rate limit"))
