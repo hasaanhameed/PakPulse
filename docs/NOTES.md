@@ -71,7 +71,25 @@ Current model (`gpt-oss-20b`, `label-v2`) against the key, 285 confident posts:
 - **Two kinds of misses are about definitions, not reading** (open question 17): factual good news ("petrol cut by Rs 5", "Navy hosts AMAN") labelled *supportive* where the key says *neutral* (25 posts), and the off-topic boundary (17 posts). A clear rule in the prompt should fix most of these: roughly 87% after.
 - **The rest are real misreadings (37 posts, ~13%):** all 6 Roman Urdu posts cursing the army ("napak … fauj ko barbad farmaye") labelled *supportive*; pro-army "Fake News Alert" posts labelled *critical*; sarcasm taken literally ("faujistan", "the economy is so strong the IMF will borrow from us"); Pakistanis defending the army against Indian trolls labelled off-topic.
 - **Confidence doesn't flag the errors:** 74 of the 79 wrong stances had confidence 0.8 or more, so the review queue never sees them.
-- **Next:** settle the definitions, update the prompt (`label-v3`), then compare stronger models on the same key (open question 18).
+- **Next:** settle the definitions, update the prompt (`label-v3`), choose a model (open question 18).
+
+### Model comparison (2026-12-20)
+
+The same 330 posts, the same prompt (`label-v2`), schema and batches of 20, through [OpenRouter](https://openrouter.ai) with strict JSON. Run from a test program outside the repo; nothing was saved to the database. Scored on the 285 confident posts of the answer key.
+
+| Model | Stance | Roman Urdu stance | Sarcasm caught (false alarms) | Mood | Cost for 330 posts | Time for 330 (one batch at a time) |
+|---|---|---|---|---|---|---|
+| `gpt-oss-20b` on Groq (now) | 72% | 64% | 14 of 28 (13) | 73% | $0 (free plan) | n/a |
+| `openai/gpt-6-luna` | 86% | 92% | 23 of 28 (13) | 81% | $0.017 | 3.5 min |
+| `anthropic/claude-haiku-5.5` | 85% | 79% | 23 of 28 (7) | 80% | $0.037 | 3.7 min |
+| `deepseek/deepseek-v4.1-flash` | **91%** | **100%** | 26 of 28 (15) | 85% | $0.087 | 10 min |
+
+- **All three are far better than `gpt-oss-20b`**, without any prompt change. DeepSeek is the most accurate; Luna is the cheapest and fastest; Haiku has the fewest sarcasm false alarms.
+- **DeepSeek "thinks" a lot:** about 440 output tokens a post against ~100 for Luna, so it is 5× dearer and 3× slower than Luna (still cheap).
+- **At production volume** (~150,000 posts a month) with this prompt: Luna ≈ $8, Haiku ≈ $17, DeepSeek ≈ $40 a month.
+- **Small sample:** 285 posts, only 39 in Roman Urdu, so differences of a few points (Luna vs Haiku) are noise. DeepSeek's lead (~15 posts) is more solid.
+- **Key bias check:** the key was written by Claude, yet Claude Haiku didn't come first, so the key doesn't seem to favour Claude models much. A human check of the key is still worth doing.
+- **Speed:** the test sent one batch at a time. Sending several batches at once would label 1,000 posts in 1–2 minutes on any of them.
 
 ## Cleaning
 

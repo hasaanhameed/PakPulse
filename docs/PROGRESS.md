@@ -24,7 +24,7 @@ The pipeline works **end to end on real X posts**: collect (Apify, `lance_api` a
 
 Figures from 2026-12-19, one round per topic. Spend so far: Apify ≈ $0.22 of the free $5/month; Groq $0 (free plan).
 
-**Next up:** settle the label definitions (open question 17) and improve the labelling prompt (labels are 72% right on stance, see [Notes → Label quality](NOTES.md#label-quality-check-2026-12-20)), then compare stronger models (open question 18); more collection rounds for every topic (growth trends need at least two full rounds; Lahore smog needs posts), reading the real narratives and labels for quality, and the review threshold (open question 9). Then the DAA benchmarks on the saved rounds.
+**Next up:** settle the label definitions (open question 17) and improve the labelling prompt (labels are 72% right on stance, see [Notes → Label quality](NOTES.md#label-quality-check-2026-12-20)), then choose a stronger model (open question 18; three tested, all 85–91%); more collection rounds for every topic (growth trends need at least two full rounds; Lahore smog needs posts), reading the real narratives and labels for quality, and the review threshold (open question 9). Then the DAA benchmarks on the saved rounds.
 
 PakPulse is also the team's **Design and Analysis of Algorithms course project** (presentations in the last weeks of the semester). The plan is in [DAA course project](#daa-course-project).
 
@@ -33,7 +33,8 @@ PakPulse is also the team's **Design and Analysis of Algorithms course project**
 ### 2026-12-20: Label quality check and setup guide (Hasaan)
 
 - **Answer key:** all 330 labelled real posts labelled blind by Claude (an AI, not a human; 45 unsure posts flagged). The current model gets stance right on 72% (Roman Urdu 64%) and catches half the sarcasm; nearly all its errors carry high confidence, so the review queue misses them. Details: [Notes → Label quality](NOTES.md#label-quality-check-2026-12-20).
-- **Paid model options checked:** Groq bills after use with no minimum and a monthly spend cap; OpenAI and Anthropic need $5 of prepaid credit; OpenRouter gives OpenAI, Anthropic and Google models for one $5 top-up ($5.80 with its card fee). Nothing bought (open question 18).
+- **Paid model options checked:** Groq bills after use with no minimum and a monthly spend cap; OpenAI and Anthropic need $5 of prepaid credit; OpenRouter gives OpenAI, Anthropic, Google, DeepSeek and other models through one account.
+- **Model comparison on OpenRouter:** GPT-6 Luna 86%, Claude Haiku 5.5 85%, DeepSeek V4.1 Flash 91% on stance, against 72% for `gpt-oss-20b`; all three cost cents for the 330 posts ($0.29 in all, including a run lost to a bug in the test program). Details: [Notes → Model comparison](NOTES.md#model-comparison-2026-12-20). The app still uses Groq until a model is chosen (open question 18).
 - **Setup guide:** [Setup](SETUP.md) lists everything to configure before running it.
 
 Newest first. One entry per round of work: what changed and where to read about it.
@@ -274,9 +275,9 @@ Prototype budget: **Rs 2,000 (one-off)**. All figures are in Pakistani Rupees at
 | Item | Estimated | Actual |
 |---|---|---|
 | X data (~5,000 tweets) | Rs 200–550 | ≈ Rs 62 so far (≈ $0.22 of Apify's free $5 credit: tests, failed xquik runs, round 1) |
-| AI analysis | Rs 300–800 | Rs 0 so far (Groq free plan, ≈ 1,400 posts a day; ≈ $0.08 at list price so far) |
+| AI analysis | Rs 300–800 | Groq: Rs 0 (free plan, ≈ 1,400 posts a day). OpenRouter (model test, 2026-12-20): credit bought TBD — to confirm with Hasaan; ≈ $0.29 used (model comparison), key capped at $2 |
 | Hosting | Rs 0 (local app + Supabase free plan) | Rs 0 |
-| **Total** | **~Rs 1,000–2,000** | **Rs 0 paid** (all within free plans) |
+| **Total** | **~Rs 1,000–2,000** | **OpenRouter credit only** (everything else within free plans) |
 
 Budget tips:
 - Test on 100 posts first.
@@ -305,7 +306,7 @@ Budget tips:
 | 15 | **LLM request size limit** for bin packing: depends on the provider and model chosen in open question 3. | Resolved 2026-12-19: about 1,500 tokens of post text and at most 20 posts per request, to stay under the free plan's 8,000 tokens a minute |
 | 16 | **DAA project requirements document:** not issued yet. Once it is, check the plan against it (number of algorithms, report format, deadlines, presentation) and update the docs. | Open |
 | 17 | **Label definitions:** is factual good news (a price cut, an IMF tranche arriving) *neutral* or *supportive*? Is regional maritime news not involving Pakistan's navy *neutral* or *off-topic*? 42 of the 79 stance disagreements in the label check come from these ([Notes → Label quality](NOTES.md#label-quality-check-2026-12-20)). | Open |
-| 18 | **Stronger labelling model:** spend $5 (OpenRouter, $5.80 with fee) to compare GPT-6 Luna, Claude Haiku 5.5 and Gemini with `gpt-oss-20b` on the answer key? Production at ~150,000 posts a month would cost roughly $15–40 a month on a small model. Needs Hasaan's approval (spending). | Open |
+| 18 | **Stronger labelling model:** which model should label posts, replacing `gpt-oss-20b` on Groq? Tested on OpenRouter 2026-12-20: DeepSeek V4.1 Flash 91% stance (≈ $40/month at 150,000 posts), GPT-6 Luna 86% (≈ $8), Claude Haiku 5.5 85% (≈ $17), against 72% now ([Notes → Model comparison](NOTES.md#model-comparison-2026-12-20)). Switching needs code (an OpenRouter client) and Hasaan's approval (spending). | Open: tested, not chosen |
 | — | Project name: **PakPulse**. | Resolved 2026-10-14 |
 | — | Client naming: **fully generic in all docs** (neither the end client nor the PR company is named). | Resolved 2026-10-14 |
 | — | Raw scraped data (collection round files): **not committed** (kept out via `.gitignore`). | Resolved 2026-10-14 |
