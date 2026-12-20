@@ -1,0 +1,125 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using PakPulse.Core.Enums;
+using PakPulse.Infrastructure.Data;
+
+namespace PakPulse.Infrastructure.Logs;
+
+// Shapes sent to the dashboard's Logs page. They match RunLog in app/frontend/src/lib/types.ts.
+
+public sealed record RunStepView(string Stage, string Status, DateTime StartedAt, DateTime? FinishedAt, int? ItemsIn, int? ItemsOut,
+    string? Error, decimal CostUsd, decimal CostPkr);
+/// <summary>
+/// What one collection round brought in. Collected: raw posts fetched, BySource split by platform ("x", "youtube").
+/// SourceFailures: a source that failed while the others worked, e.g. "Youtube failed: ...". Posts, Stance, Sentiment:
+/// the cleaned, labelled posts seen in this round (off-topic included, as "off_topic"). PostIds: those posts, for the
+/// Logs page to list (the dashboard's post data leaves off-topic ones out).
+/// </summary>
+public sealed record RunRoundView(int Number, int Collected, Dictionary<string, int> BySource, List<string> SourceFailures,
+    int Posts, Dictionary<string, int> Stance, Dictionary<string, int> Sentiment, List<string> PostIds);
+/// <summary>
+/// One pipeline run: the steps from one "Collect now" (or a resume) in order. Kind: "collect" (new posts), "refill"
+/// (filled in posts without text) or "resume" (started at a later step). Status: "running", "failed" or "succeeded".
+/// </summary>
+public sealed record RunLogView(string Id, string Kind, string Status, bool IsTest, DateTime StartedAt, DateTime? FinishedAt,
+    List<RunStepView> Steps, decimal CostUsd, decimal CostPkr, RunRoundView? Round, string? BriefId, string? BriefDate,
+    string? LabelPrompt, string? Model);
+
+/// <summary>
+/// The history of a topic's pipeline runs, newest first, for the Logs page. Everything is read from what the pipeline
+/// already saves: pipeline_runs, spend_entries, collection_rounds, raw_posts, post_metrics, post_labels and briefs.
+/// pipeline_runs has a row per step but no run id, so steps are grouped by order: the pipeline runs its stages in
+/// a fixed order (collect, clean, label...), so a step at or before the previous step's stage starts a new run.
+/// </summary>
+public class RunLogReader(PakPulseDbContext db)
+{
+    private static readonly string[] Stances = ["supportive", "neutral", "critical", "off_topic"];
+    private static readonly string[] Sentiments = ["positive", "neutral", "negative", "mixed"];
+
+    public async Task<List<RunLogView>> ReadAsync(long topicId, CancellationToken cancellationToken = default)
+    {
+        var steps = await db.PipelineRuns.Where(r => r.TopicId == topicId)
+            .OrderBy(r => r.StartedAt).ThenBy(r => r.Id)
+            .Select(r => new
+            {
+                r.Id, r.Stage, r.Status, r.IsTestRun, r.CollectionRoundId, r.ItemsIn, r.ItemsOut, r.Error, r.StartedAt, r.FinishedAt,
+                CostUsd = r.SpendEntries.Sum(e => e.CostUsd),
+                CostPkr = r.SpendEntries.Sum(e => e.CostUsd * e.UsdToPkrRate),
+            })
+            .ToListAsync(cancellationToken);
+
+        var rounds = await db.CollectionRounds.Where(r => r.TopicId == topicId)
+            .Select(r => new { r.Id, r.RoundNumber, r.Notes }).ToDictionaryAsync(r => r.Id, cancellationToken);
+        var bySource = (await db.RawPosts.Where(p => p.CollectionRound.TopicId == topicId)
+                .GroupBy(p => new { p.CollectionRoundId, p.Platform })
+                .Select(g => new { g.Key.CollectionRoundId, g.Key.Platform, Count = g.Count() })
+                .ToListAsync(cancellationToken))
+            .ToLookup(g => g.CollectionRoundId);
+        // A post seen in a round has a metrics row for it; its current label gives the stance and mood.
+        var labels = (await db.PostMetrics
+                .Where(m => m.CollectionRound.TopicId == topicId && m.Post.Status == PostStatus.Clean)
+                .Select(m => new
+                {
+                    m.CollectionRoundId,
+                    m.PostId,
+                    Label = m.Post.Labels.Where(l => l.IsCurrent).Select(l => new { l.Stance, l.Sentiment }).FirstOrDefault(),
+                })
+                .ToListAsync(cancellationToken))
+            .Where(m => m.Label?.Stance != null)
+            .ToLookup(m => m.CollectionRoundId);
+        var briefs = await db.Briefs.Where(b => b.TopicId == topicId && b.PipelineRunId != null)
+            .Select(b => new { RunId = b.PipelineRunId!.Value, b.Id, b.BriefDate })
+            .ToListAsync(cancellationToken);
+        var stepIds = steps.Where(s => s.Stage == PipelineStage.Label).Select(s => (long?)s.Id).ToList();
+        var prompts = (await db.PostLabels.Where(l => stepIds.Contains(l.PipelineRunId))
+                .Select(l => new { l.PipelineRunId, l.PromptVersion, l.Model }).Distinct()
+                .ToListAsync(cancellationToken))
+            .ToLookup(l => l.PipelineRunId!.Value);
+
+        // Group the steps into runs.
+        var groups = new List<List<int>>();
+        for (int i = 0; i < steps.Count; i++)
+        {
+            if (groups.Count == 0 || steps[i].Stage <= steps[groups[^1][^1]].Stage) groups.Add([]);
+            groups[^1].Add(i);
+        }
+
+        string Snake(Enum e) => JsonNamingPolicy.SnakeCaseLower.ConvertName(e.ToString());
+        var result = new List<RunLogView>();
+        foreach (var group in groups)
+        {
+            var run = group.Select(i => steps[i]).ToList();
+            var first = run[0];
+            string status = run.Any(s => s.Status == PipelineStatus.Running) ? "running"
+                : run.Any(s => s.Status is PipelineStatus.Failed or PipelineStatus.StoppedBudget) ? "failed"
+                : "succeeded";
+            long? roundId = run.FirstOrDefault(s => s.CollectionRoundId != null)?.CollectionRoundId;
+            string kind = first.Stage == PipelineStage.Collect ? (roundId != null ? "collect" : "refill") : "resume";
+
+            RunRoundView? round = null;
+            if (roundId is { } rid && rounds.TryGetValue(rid, out var r))
+            {
+                var sources = bySource[rid].ToDictionary(g => Snake(g.Platform), g => g.Count);
+                var seen = labels[rid].ToList();
+                var failures = (r.Notes ?? "").Split(" | ").Skip(1)
+                    .SelectMany(n => n.Split("; ")).Where(n => n.Contains(" failed: ")).ToList();
+                round = new RunRoundView(r.RoundNumber, sources.Values.Sum(), sources, failures, seen.Count,
+                    Stances.ToDictionary(k => k, k => seen.Count(m => Snake(m.Label!.Stance!) == k)),
+                    Sentiments.ToDictionary(k => k, k => seen.Count(m => m.Label!.Sentiment is { } s && Snake(s) == k)),
+                    seen.Select(m => m.PostId.ToString()).ToList());
+            }
+
+            var ids = run.Select(s => s.Id).ToHashSet();
+            var brief = briefs.Where(b => ids.Contains(b.RunId)).OrderByDescending(b => b.Id).FirstOrDefault();
+            var prompt = run.Where(s => s.Stage == PipelineStage.Label).SelectMany(s => prompts[s.Id]).FirstOrDefault();
+
+            result.Add(new RunLogView(first.Id.ToString(), kind, status, run.Any(s => s.IsTestRun), first.StartedAt,
+                status == "running" ? null : run.Max(s => s.FinishedAt),
+                run.Select(s => new RunStepView(Snake(s.Stage), Snake(s.Status), s.StartedAt, s.FinishedAt, s.ItemsIn, s.ItemsOut, s.Error, s.CostUsd, s.CostPkr)).ToList(),
+                run.Sum(s => s.CostUsd), run.Sum(s => s.CostPkr), round,
+                brief?.Id.ToString(), brief?.BriefDate.ToString("yyyy-MM-dd"), prompt?.PromptVersion, prompt?.Model));
+        }
+        result.Reverse();
+        return result;
+    }
+}

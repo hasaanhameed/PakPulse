@@ -11,6 +11,7 @@ using PakPulse.Infrastructure.Collection;
 using PakPulse.Infrastructure.Dashboard;
 using PakPulse.Infrastructure.Data;
 using PakPulse.Infrastructure.Embeddings;
+using PakPulse.Infrastructure.Logs;
 using PakPulse.Infrastructure.Narratives;
 using PakPulse.Infrastructure.Pipeline;
 using PakPulse.Infrastructure.Topics;
@@ -255,6 +256,13 @@ app.MapPost("/topics/{topicId:long}/pipeline/cancel", (long topicId, PipelineQue
 // Everything the dashboard shows, in its own shapes (app/frontend/src/lib/types.ts). Default: the newest active topic.
 app.MapGet("/dashboard", async (DashboardReader reader, long? topicId) =>
     await reader.ReadAsync(topicId) is { } view ? Results.Ok(view) : Results.NotFound("No topic yet."));
+
+// The Logs page: every pipeline run for a topic, newest first, with its steps, cost, what the round brought in
+// and the stance of its posts. Read only, from what the pipeline already saves.
+app.MapGet("/topics/{topicId:long}/logs", async (long topicId, RunLogReader reader, PakPulseDbContext db) =>
+    await db.Topics.AnyAsync(t => t.Id == topicId)
+        ? Results.Ok(await reader.ReadAsync(topicId))
+        : Results.NotFound($"Topic {topicId} not found."));
 
 app.Run();
 

@@ -10,6 +10,7 @@ using PakPulse.Infrastructure.Briefs;
 using PakPulse.Infrastructure.Cleaning;
 using PakPulse.Infrastructure.Collection;
 using PakPulse.Infrastructure.Dashboard;
+using PakPulse.Infrastructure.Logs;
 using PakPulse.Infrastructure.Data;
 using PakPulse.Infrastructure.Labelling;
 using PakPulse.Infrastructure.Llm;
@@ -40,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<NarrativeBuilder>();
         services.AddScoped<BriefWriter>();
         services.AddScoped<DashboardReader>();
+        services.AddScoped<RunLogReader>();
         services.AddScoped<TopicEditor>();
         services.AddScoped<HumanReview>();
 
