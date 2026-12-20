@@ -16,7 +16,7 @@ The dashboard is for **PR analysts** who need to understand quickly and reliably
 
 | Screen | What it shows |
 |---|---|
-| **Topic setup** | Create or edit a topic: keywords and key accounts in English, Urdu and Roman Urdu, plus a "Collect now" trigger ([Flow](../../docs/FLOW.md#prototype-vs-future-mode)). |
+| **Topic setup** | Create or edit a topic: keywords and key accounts in English, Urdu and Roman Urdu, plus a "Collect now" trigger ([Flow](../../docs/FLOW.md#prototype-vs-future-mode)). **New topic** clears the form; saving then creates a separate topic and selects it, leaving the current one untouched. |
 | **Overview** | The pulse of post volume across collection rounds, key figures, stance and mood breakdowns, narratives to watch, and three claims from the latest brief beside the posts behind them. |
 | **Narratives** | Top and fast-growing narratives, each with sample posts. |
 | **Daily brief** | The AI-written brief, with every claim linking to its source posts. |
