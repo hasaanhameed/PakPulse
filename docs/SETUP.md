@@ -23,8 +23,9 @@ Each developer keeps their own copy of these on their own laptop. **Never put th
 | `ConnectionStrings:PakPulse` | The Supabase database | Ask Hasaan for the password. The format is in the [Backend guide](../app/backend/CLAUDE.md) | Free plan |
 | `Groq:ApiKey` | AI labelling, narrative names, the brief | Ask Hasaan, or make your own free key at [console.groq.com](https://console.groq.com) | Free plan (about 1,400 posts a day) |
 | `Apify:Token` | Collecting X posts | Ask Hasaan, or make your own free [Apify](https://apify.com) account and copy its API token | Free plan, $5 of credit a month |
+| `OpenRouter:ApiKey` | Paid AI models (OpenAI, Anthropic, DeepSeek and others through one account): the model tests now, and the labelling once the app switches from Groq ([open question 18](PROGRESS.md#open-questions)) | Ask Hasaan (his account; the key has a $2 spending limit) | Paid, a few cents per 1,000 posts |
 
-**Not needed yet:** an OpenRouter key, for testing other AI models (see [Waiting on decisions](#7-waiting-on-decisions)). The code doesn't use it yet.
+All four are needed. Don't raise the OpenRouter limit or buy credit without Hasaan's OK.
 
 ## 3. Store the keys (user secrets)
 
@@ -34,6 +35,7 @@ From `app/backend/src/PakPulse.Api`:
 dotnet user-secrets set "ConnectionStrings:PakPulse" "<connection string>"
 dotnet user-secrets set "Groq:ApiKey" "<key>"
 dotnet user-secrets set "Apify:Token" "<token>"
+dotnet user-secrets set "OpenRouter:ApiKey" "<key>"
 ```
 
 **What this is:** .NET [user secrets](https://learn.microsoft.com/en-us/aspnet/core/security/app-secrets) store settings in a file in your Windows profile (`%APPDATA%\Microsoft\UserSecrets\`), outside the repo, and the backend reads them as if they were in `appsettings.json`. It is like a FastAPI `.env` file that can never be committed by accident.
@@ -92,7 +94,7 @@ Non-secret settings live in `app/backend/src/PakPulse.Api/appsettings.json`. The
 Not setup steps, but settle these before changing the labelling (details in [Progress → Open questions](PROGRESS.md#open-questions)):
 
 1. **Label definitions** (open question 17): is factual good news (a price cut, an IMF tranche arriving) *neutral* or *supportive*? Is regional maritime news that doesn't involve Pakistan's navy *neutral* or *off-topic*?
-2. **Which AI model to test next** (open question 18): the plan is $5 of OpenRouter credit to compare GPT-6 Luna, Claude Haiku 5.5 and Gemini against the current model on the 330-post answer key ([Notes → AI labelling](NOTES.md#ai-labelling-groq)). Hasaan's call.
+2. **Which AI model to use** (open question 18): GPT-6 Luna, Claude Haiku 5.5 and DeepSeek V4.1 Flash were tested against the current model on the 330-post answer key ([Notes → AI labelling](NOTES.md#ai-labelling-groq)). Choosing one and switching the app is Hasaan's call.
 
 ## When something goes wrong
 
