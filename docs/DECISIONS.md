@@ -300,6 +300,15 @@
 - **Alternatives considered:** DeepSeek V4.1 Flash (most accurate, 91%, but ~5× dearer and 3× slower); Claude Haiku 5.5 (85%, fewest sarcasm false alarms, ~2× dearer); staying on Groq's free plan (72%).
 - **See also:** [Notes → Model comparison](NOTES.md#model-comparison-2026-12-20) · [Setup](SETUP.md) · [Progress](PROGRESS.md)
 
+### D-030 Add YouTube comments through the official YouTube Data API
+
+- **Date:** 2026-12-20 · **Status:** Accepted (Rohail)
+- **Context:** Much of the public reaction to defence and political news in Pakistan happens in the comment sections of YouTube news videos, which X doesn't cover. This reverses the "X only" part of [D-028](#d-028-x-only-no-instagram-or-threads); Instagram and Threads stay dropped.
+- **Decision:** A second collector, `YouTubeCommentCollector`, uses the official YouTube Data API v3 (free, a Google Cloud API key in user secrets as `YouTube:ApiKey`; no scraping, [D-001](#d-001-do-not-build-our-own-scrapers)). Each "Collect now" round runs X, then YouTube, in the same topic. YouTube finds recent videos (last 7 days) two ways: a keyword search (the topic's keywords grouped into at most 3 searches with YouTube's `|` OR operator) and the uploads of the topic's YouTube channels (key accounts with platform `youtube`), keeping only channel videos whose title or description mentions a keyword (KMP). It picks the 10 videos with the most comments (min-heap top-K) and takes up to 30 comments per video, replies included, most relevant first. Each comment is one post; its video's title and channel go in `parent_text` so the AI labels it in context, and a reply also carries the comment it answers. Prompt `label-v4` tells the AI to judge stance toward the topic, not the video.
+- **Consequences:** Up to ~300 comments a round, free: a round uses about 330 of the 10,000 daily quota units (a search costs 100, everything else 1). One source failing no longer fails the round; it is noted on the round and the other's posts are kept. Without a key YouTube is skipped. The dashboard's Platform filter and the platform column on key accounts are back. Comments have likes and reply counts but no reposts or views. Database script `005_youtube.sql`.
+- **Alternatives considered:** Apify YouTube comment scrapers (paid, and scrapers break, as seen on X); fetching every reply with a separate call per thread (more quota for little gain).
+- **See also:** [Setup](SETUP.md) · [Database](DATABASE.md) · [Progress](PROGRESS.md)
+
 ---
 
 ## Alternatives researched

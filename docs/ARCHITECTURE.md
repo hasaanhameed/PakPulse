@@ -185,7 +185,7 @@ Risks being tracked are listed in [Progress → Risks to watch](PROGRESS.md#risk
 
 ## Future extensions
 
-- More sources: YouTube, Telegram, Bluesky, news via GDELT/RSS, and Reddit.
+- More sources: Telegram, Bluesky, news via GDELT/RSS, and Reddit. (YouTube comments were added on 2026-12-20, [D-030](DECISIONS.md#d-030-add-youtube-comments-through-the-official-youtube-data-api).)
 - **SignalR** live spike alerts on the dashboard (not needed for the demo).
 - **Coordinated or bot activity detection:** bursts of near-identical posts, synchronised timing, and new accounts amplifying one hashtag. Mostly graph analysis plus heuristics.
 - **BERTrend-style** early "weak signal" detection.

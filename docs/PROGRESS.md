@@ -30,6 +30,13 @@ PakPulse is also the team's **Design and Analysis of Algorithms course project**
 
 ## Update log
 
+### 2026-12-20: YouTube comments (Rohail)
+
+- **What:** "Collect now" collects YouTube comments as well as X posts, in the same topic ([D-030](DECISIONS.md#d-030-add-youtube-comments-through-the-official-youtube-data-api)): recent videos from a keyword search and from the topic's YouTube channels, the 10 with the most comments, up to 30 comments each with replies. The video title goes to the AI as context (prompt `label-v4`). The Posts page has a Platform filter again, and Topic setup takes YouTube channels as key accounts. Database script `005_youtube.sql` applied.
+- **Checked:** a full "Collect now" on Pakistan Air Force (100 posts): YouTube found 132 videos and took 300 comments from the top 10; X gave 12 posts. All steps through to the brief succeeded (216 posts in narratives). YouTube stances: 99 supportive, 57 critical, 40 neutral, 86 off-topic.
+- **Fixed on the way:** unquoted multi-word keywords joined with `|` matched no videos on YouTube (it reads `Pakistan Air Force | PAF pilots` as an AND of the words), so each keyword is now quoted. A pre-existing bug: when the narratives step failed inside a full pipeline (e.g. too few posts), it re-saved earlier steps' spend entries, failed with a duplicate key and stayed "running"; it now keeps only its own unsaved spend.
+- **Not done:** no YouTube channels added to any topic yet (keyword search only). Some comments are in Bengali (a Bangladeshi JF-17 video); the language tagger marks them `other`.
+
 ### 2026-12-20: Pakistan Air Force topic and labelling prompt v3 (Rohail)
 
 - **New topic:** Pakistan Air Force, with 29 keywords (16 English, 7 Urdu, 6 Roman Urdu) and no key accounts. `Air Chief Marshal` was dropped after it pulled in an Indian Air Force tribute post; the description now says posts about other countries' air forces with no link to the PAF are off-topic.

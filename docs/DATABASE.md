@@ -35,6 +35,7 @@ Never change tables by hand in Supabase's Table Editor. The scripts would then n
 | [002_lock_rls_helper.sql](../app/database/migrations/002_lock_rls_helper.sql) | Removes public access to `public.rls_auto_enable()`, a helper that Supabase's "Run and enable RLS" button adds | 2026-10-20 |
 | [003_emotion_list.sql](../app/database/migrations/003_emotion_list.sql) | Switches the emotion list to the dashboard's set | 2026-10-20 |
 | [004_post_keyword_hits.sql](../app/database/migrations/004_post_keyword_hits.sql) | Adds `posts.keyword_hits`: how many times a post mentions the topic's keywords, filled in by cleaning | 2026-12-19 |
+| [005_youtube.sql](../app/database/migrations/005_youtube.sql) | Allows platform `youtube` and raw source `youtube_api` (YouTube comments, [D-030](DECISIONS.md#d-030-add-youtube-comments-through-the-official-youtube-data-api)) | 2026-12-20 |
 
 **To rebuild from scratch** (e.g. a new Supabase project or self-hosting): run the scripts in number order.
 
@@ -117,14 +118,14 @@ The database rejects any other value.
 
 | Field | Allowed values |
 |---|---|
-| Platform | `x`, `instagram`, `threads` (only `x` is used: [D-028](DECISIONS.md#d-028-x-only-no-instagram-or-threads)) |
+| Platform | `x`, `instagram`, `threads`, `youtube` (`x` and `youtube` are used: [D-028](DECISIONS.md#d-028-x-only-no-instagram-or-threads), [D-030](DECISIONS.md#d-030-add-youtube-comments-through-the-official-youtube-data-api)) |
 | Language | `en`, `ur`, `roman_ur`, `mixed`, `other` (keywords: `en`, `ur`, `roman_ur` only) |
 | Sentiment | `positive`, `negative`, `neutral`, `mixed` |
 | Emotion | `anger`, `worry`, `humour`, `disappointment`, `hope`, `none` |
 | Stance | `supportive`, `critical`, `neutral`, `off_topic` |
 | Label source | `llm`, `human` |
 | Post status | `new`, `clean`, `dropped` |
-| Raw post source | `file_import`, `apify`, `twitterapi_io`, `threads_api`, `custom` |
+| Raw post source | `file_import`, `apify`, `twitterapi_io`, `threads_api`, `custom`, `youtube_api` |
 | Account category | `official`, `journalist`, `analyst`, `commentator`, `news` |
 
 ## Security
