@@ -7,7 +7,7 @@ import { ProportionBar } from "@/components/ProportionBar";
 import { SnapshotColumns } from "@/components/SnapshotColumns";
 import { TrendTag } from "@/components/TrendTag";
 import { getNarratives, getTopic, getUnclusteredCount } from "@/lib/api";
-import { formatChange, formatNumber, formatShare } from "@/lib/format";
+import { formatNumber, formatShare, roundChange } from "@/lib/format";
 import { postsHref } from "@/lib/post-utils";
 import { stanceSegments } from "@/lib/segments";
 import styles from "./narratives.module.css";
@@ -27,14 +27,22 @@ export default async function NarrativesPage({
     getUnclusteredCount(),
   ]);
   const snapshotLabels = topic.snapshots.map((_, i) => `R${i + 1}`);
+  // Growth needs two rounds to compare; with one, the growth columns and sort would only say "New".
+  const rounds = topic.snapshots.length;
+  const compare = rounds >= 2;
 
   return (
     <div>
       <PageHeader
         eyebrow={topic.name}
         title="Narratives"
-        meta={`${narratives.length} narratives across ${topic.snapshots.length} collection rounds. Change compares the last two rounds.`}
+        meta={
+          compare
+            ? `${narratives.length} narratives across ${rounds} collection rounds. "Since last round" compares round ${rounds} with round ${rounds - 1}.`
+            : `${narratives.length} narratives from the first collection round. How each one grows shows after the next round.`
+        }
         actions={
+          compare && (
           <nav className={styles.sort} aria-label="Sort narratives">
             <Link href="/narratives" aria-current={sort === "size" ? "true" : undefined}>
               Largest
@@ -43,12 +51,14 @@ export default async function NarrativesPage({
               Fastest growing
             </Link>
           </nav>
+          )
         }
       />
 
       <ol className={styles.list}>
         {narratives.map((n, i) => {
           const critical = formatShare(n.stance.critical, n.posts);
+          const change = roundChange(n.bySnapshot);
           return (
             <li key={n.id} className={styles.item}>
               <span className={`${styles.rank} tabular`}>{i + 1}</span>
@@ -67,16 +77,21 @@ export default async function NarrativesPage({
                   <dt>Posts</dt>
                   <dd className="tabular">{formatNumber(n.posts)}</dd>
                 </div>
-                <div>
-                  <dt>Change</dt>
-                  <dd className="tabular">{n.change === null ? "New" : formatChange(n.change)}</dd>
-                </div>
-                <div>
-                  <dt>By round</dt>
-                  <dd>
-                    <SnapshotColumns values={n.bySnapshot} labels={snapshotLabels} mini />
-                  </dd>
-                </div>
+                {change && (
+                  <>
+                    <div>
+                      <dt>Since last round</dt>
+                      <dd className="tabular">{change.value}</dd>
+                      <dd className={`${styles.statNote} tabular`}>{change.detail}</dd>
+                    </div>
+                    <div>
+                      <dt>Posts per round</dt>
+                      <dd>
+                        <SnapshotColumns values={n.bySnapshot} labels={snapshotLabels} mini />
+                      </dd>
+                    </div>
+                  </>
+                )}
               </dl>
 
               <div className={styles.mix}>

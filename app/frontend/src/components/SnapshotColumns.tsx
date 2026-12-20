@@ -4,7 +4,7 @@ import styles from "./SnapshotColumns.module.css";
 interface SnapshotColumnsProps {
   values: number[];
   labels: string[];
-  /** Small inline version for lists: no value labels, latest column emphasised. */
+  /** Small inline version for lists: no values (hover a column for its count), tiny round labels, latest emphasised. */
   mini?: boolean;
 }
 
@@ -25,7 +25,7 @@ export function SnapshotColumns({ values, labels, mini = false }: SnapshotColumn
               style={{ height: `${Math.max((v / max) * 100, 2)}%` }}
             />
           </span>
-          {!mini && <span className={styles.label}>{labels[i]}</span>}
+          <span className={styles.label}>{labels[i]}</span>
         </div>
       ))}
     </div>

@@ -9,7 +9,7 @@ import { Legend, ProportionBar } from "@/components/ProportionBar";
 import { SnapshotColumns } from "@/components/SnapshotColumns";
 import { TrendTag } from "@/components/TrendTag";
 import { getNarrative, getNarrativePosts, getTopic } from "@/lib/api";
-import { formatChange, formatNumber, formatShare } from "@/lib/format";
+import { formatNumber, formatShare, roundChange } from "@/lib/format";
 import { LANGUAGE_LABEL } from "@/lib/labels";
 import { postsHref } from "@/lib/post-utils";
 import { stanceSegments } from "@/lib/segments";
@@ -58,9 +58,10 @@ export default async function NarrativePage({ params }: Params) {
           <dd className="tabular">{formatNumber(narrative.posts)}</dd>
         </div>
         <div>
-          <dt>Change since last round</dt>
+          <dt>Since last round</dt>
           <dd>
-            <span className="tabular">{narrative.change === null ? "New" : formatChange(narrative.change)}</span>
+            {/* Growth needs two rounds to compare */}
+            <span className="tabular">{roundChange(narrative.bySnapshot)?.value ?? "First round"}</span>
             {narrative.trend !== "steady" && <TrendTag trend={narrative.trend} />}
           </dd>
         </div>

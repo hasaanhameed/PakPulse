@@ -9,7 +9,7 @@ import { Sparkline } from "@/components/Sparkline";
 import { TrendTag } from "@/components/TrendTag";
 import { getBrief, getNarratives, getOverview, getPostsByIds, getTopic } from "@/lib/api";
 import { REVIEW_THRESHOLD } from "@/lib/config";
-import { formatChange, formatDateTime, formatNumber, formatShare } from "@/lib/format";
+import { formatDateTime, formatNumber, formatShare, roundChange } from "@/lib/format";
 import {
   EMOTION_LABEL,
   EMOTIONS,
@@ -69,7 +69,9 @@ export default async function OverviewPage() {
   const mood = sentimentSegments(totals.sentiment);
   const maxEmotion = Math.max(...EMOTIONS.map((e) => totals.emotion[e]));
   const emotionsBySize = [...EMOTIONS].sort((a, b) => totals.emotion[b] - totals.emotion[a]);
-  const topRising = narratives[0];
+  // "Fastest growing" needs two rounds to compare.
+  const topRising = rounds.length >= 2 ? narratives[0] : undefined;
+  const risingChange = topRising ? roundChange(topRising.bySnapshot) : null;
   const sparkMax = Math.max(...narratives.flatMap((n) => n.bySnapshot));
 
   // Three claims from the latest brief that rest on posts, and one post behind each.
@@ -167,11 +169,9 @@ export default async function OverviewPage() {
               <p className={styles.risingTitle}>{topRising.title}</p>
               <p className={styles.figureRow}>
                 <span className={`${styles.risingValue} tabular`}>
-                  {topRising.change === null ? "New" : formatChange(topRising.change)}
+                  {risingChange?.value}
                 </span>
-                <span className={`${styles.figureNote} tabular`}>
-                  {topRising.bySnapshot.slice(-2).map(formatNumber).join(" → ")} posts
-                </span>
+                <span className={`${styles.figureNote} tabular`}>{risingChange?.detail}</span>
               </p>
             </div>
           </Link>
@@ -247,7 +247,11 @@ export default async function OverviewPage() {
           <h2 id="narratives-title" className="section-title">
             Narratives to watch
           </h2>
-          <span className={styles.headNote}>Change: round {rounds.length - 1} to round {rounds.length}</span>
+          <span className={styles.headNote}>
+            {rounds.length >= 2
+              ? `Change: round ${rounds.length - 1} to round ${rounds.length}`
+              : "Growth shows after the next round"}
+          </span>
           <Link href="/narratives" className="link-arrow">
             All narratives →
           </Link>
@@ -264,7 +268,7 @@ export default async function OverviewPage() {
                   <Sparkline values={n.bySnapshot} max={sparkMax} label={`Posts per round: ${n.bySnapshot.join(", ")}`} />
                   <span className={`${styles.narrativeCount} tabular`}>{formatNumber(n.posts)}</span>
                   <span className={`${styles.narrativeChange} tabular`}>
-                    {n.change === null ? "New" : formatChange(n.change)}
+                    {roundChange(n.bySnapshot)?.value ?? "–"}
                   </span>
                   <span className={styles.narrativeMix}>
                     {/* The whole row is a link, so the bar inside must not hold links of its own. */}

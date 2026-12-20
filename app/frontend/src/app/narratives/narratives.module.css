@@ -108,6 +108,15 @@
   font-weight: 600;
 }
 
+/* "8 → 12 posts" under the change */
+.stats dd.statNote {
+  margin-top: 2px;
+  color: var(--sage);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
 .mix {
   display: flex;
   flex-direction: column;

@@ -5,8 +5,8 @@
 }
 
 .chart[data-mini] {
-  width: 42px;
-  height: 28px;
+  min-width: 42px;
+  height: 42px;
 }
 
 .col {
@@ -18,7 +18,13 @@
 }
 
 .chart[data-mini] .col {
-  gap: 0;
+  gap: 2px;
+  min-width: 16px;
+}
+
+.chart[data-mini] .label {
+  font-size: 10px;
+  line-height: 1;
 }
 
 /* The track's bottom border forms one continuous baseline across columns. */

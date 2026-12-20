@@ -19,6 +19,19 @@ export function formatChange(change: number): string {
   return `${pct > 0 ? "+" : "−"}${Math.abs(pct)}%`;
 }
 
+/**
+ * How a narrative's post count moved between the last two collection rounds, in words: value "+50%" (or "New" when
+ * it had no posts in the round before) and detail "8 → 12 posts". Null before there are two rounds to compare.
+ */
+export function roundChange(bySnapshot: number[]): { value: string; detail: string } | null {
+  if (bySnapshot.length < 2) return null;
+  const last = bySnapshot[bySnapshot.length - 1];
+  const prev = bySnapshot[bySnapshot.length - 2];
+  const detail = `${formatNumber(prev)} → ${formatNumber(last)} ${last === 1 ? "post" : "posts"}`;
+  if (prev === 0) return { value: last > 0 ? "New" : "0%", detail };
+  return { value: formatChange((last - prev) / prev), detail };
+}
+
 export function formatConfidence(c: number): string {
   return c.toFixed(2);
 }
