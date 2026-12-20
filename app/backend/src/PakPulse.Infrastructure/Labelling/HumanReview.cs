@@ -30,13 +30,16 @@ public class HumanReview(PakPulseDbContext db)
         current.IsCurrent = false;
         await db.SaveChangesAsync(cancellationToken);
 
+        // Confirming keeps the AI's exact values: the dashboard simplifies some (mixed mood shows as neutral,
+        // sarcasm as yes/no), and the test set should pair the AI's label with what the analyst actually agreed to.
+        bool confirm = !input.Corrected;
         var label = new PostLabel
         {
             PostId = postId,
-            Sentiment = sentiment, SentimentConfidence = 1,
-            Emotion = emotion, EmotionConfidence = 1,
-            Stance = stance, StanceConfidence = 1,
-            SarcasmProbability = input.Sarcasm ? 1 : 0, SarcasmConfidence = 1,
+            Sentiment = confirm ? current.Sentiment : sentiment, SentimentConfidence = 1,
+            Emotion = confirm ? current.Emotion : emotion, EmotionConfidence = 1,
+            Stance = confirm ? current.Stance : stance, StanceConfidence = 1,
+            SarcasmProbability = confirm ? current.SarcasmProbability : input.Sarcasm ? 1 : 0, SarcasmConfidence = 1,
             LanguageDetected = current.LanguageDetected,
             Rationale = input.Corrected ? "Corrected by an analyst" : "Confirmed by an analyst",
             Source = LabelSource.Human,
