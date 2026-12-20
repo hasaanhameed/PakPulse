@@ -1,50 +1,175 @@
+/* Posts per day on the Forest night band: y-axis ticks | plot area, then the day labels under the plot. */
 .figure {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.svg {
-  display: block;
-  width: 100%;
-  height: 150px;
+.plot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: 140px auto;
+  column-gap: 12px;
+  row-gap: 8px;
 }
 
-.base,
-.boundary {
-  stroke: var(--on-forest-rule);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
+/* Count ticks, each centred on its gridline */
+.yAxis {
+  position: relative;
+  min-width: 2ch;
+  color: var(--on-forest-muted);
+  font-size: 11px;
 }
 
-.boundary {
-  stroke-dasharray: 3 4;
+.yAxis span {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+  line-height: 1;
 }
 
 .area {
-  fill: rgb(237 228 211 / 0.08);
-}
-
-.line {
-  fill: none;
-  stroke: var(--on-forest);
-  stroke-width: 2;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-
-.rounds {
+  position: relative;
   display: flex;
+}
+
+/* Hairline gridlines, solid, one step off the surface; the zero line doubles as the baseline */
+.grid {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--on-forest-rule);
+}
+
+/* One day: the whole slot is the hover and focus target */
+.slot {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  justify-content: center;
+  outline: none;
+}
+
+.slot:focus-visible {
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 2px var(--on-forest-soft);
+}
+
+.column {
+  position: relative;
+  width: 24px;
+  max-width: 60%;
+  border-radius: 4px 4px 0 0;
+  background: var(--on-forest-soft);
+  transition: background 0.15s ease;
+}
+
+.slot:hover .column,
+.slot:focus .column {
+  background: var(--on-forest);
+}
+
+/* The busiest day's count, on its column's cap */
+.peak {
+  position: absolute;
+  margin-bottom: 4px;
+  color: var(--on-forest);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* Tooltip: a light card above the column; value first, then the day, then the stance split */
+.tip {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+  color: var(--sage);
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity 0.12s ease;
+}
+
+.tip strong {
+  color: var(--forest);
+  font-size: 14px;
+}
+
+.tipSplit {
+  color: var(--forest);
+}
+
+/* The first and last day keep their tooltip inside the band */
+.slot[data-edge="start"] .tip {
+  left: 0;
+  transform: none;
+}
+
+.slot[data-edge="end"] .tip {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+.slot:hover .tip,
+.slot:focus .tip {
+  opacity: 1;
+}
+
+/* Day labels, one per slot, in the plot's second row */
+.xAxis {
+  display: flex;
+  grid-column: 2;
+  color: var(--on-forest-soft);
+  font-size: 12px;
+}
+
+.xAxis > span {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  line-height: 1.2;
+}
+
+.weekday {
+  color: var(--on-forest-muted);
+  font-size: 11px;
+}
+
+.note {
   color: var(--on-forest-muted);
   font-size: 12px;
 }
 
-.rounds > span {
-  flex-basis: 0;
+@media (prefers-reduced-motion: reduce) {
+  .column,
+  .tip {
+    transition: none;
+  }
 }
 
-.rounds :global(.tabular) {
-  margin-left: 6px;
-  color: var(--on-forest-soft);
+@media (max-width: 760px) {
+  .plot {
+    grid-template-rows: 110px auto;
+  }
+
+  .xAxis {
+    font-size: 11px;
+  }
 }

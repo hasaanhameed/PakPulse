@@ -95,9 +95,13 @@ export default async function OverviewPage() {
             <p className={styles.pulseLabel}>Posts analysed</p>
             <p className={`${styles.pulseValue} tabular`}>{formatNumber(totals.posts)}</p>
           </div>
-          <InfoTip topic="this chart">
-            Posts per 6-hour window. Each round holds the posts made since the previous round. Times in PKT.
-          </InfoTip>
+          <div className={styles.pulseTitle}>
+            Posts per day, last 7 days
+            <InfoTip topic="this chart">
+              Counted by the day each post was made, in Pakistan time. The last day runs up to the latest collection.
+              Hover a day for its count and its supportive, neutral and critical split.
+            </InfoTip>
+          </div>
         </div>
         <PulseChart bins={overview.volume} snapshots={rounds} />
       </section>

@@ -25,6 +25,16 @@
   text-transform: uppercase;
 }
 
+/* The chart's title, beside the total and level with its baseline */
+.pulseTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--on-forest-soft);
+  font-size: 13px;
+}
+
 .pulseValue {
   font-size: 44px;
   font-weight: 600;
