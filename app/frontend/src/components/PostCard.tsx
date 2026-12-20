@@ -41,7 +41,7 @@ export function PostMeta({ post }: { post: Post }) {
       <span lang={post.language === "ur" ? "ur" : undefined} className={styles.lang}>
         {LANGUAGE_TAG[post.language]}
       </span>
-      <time dateTime={post.postedAt} className="tabular">
+      <time dateTime={post.postedAt ?? undefined} className="tabular">
         {formatDateTime(post.postedAt)}
       </time>
     </p>

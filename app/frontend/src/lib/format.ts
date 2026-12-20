@@ -53,13 +53,13 @@ const timeFormat = new Intl.DateTimeFormat("en-GB", {
 });
 
 /** "18 Oct, 12:00" */
-export function formatDateTime(iso: string): string {
-  return dateTimeFormat.format(new Date(iso));
+export function formatDateTime(iso: string | null | undefined): string {
+  return iso ? dateTimeFormat.format(new Date(iso)) : "date unknown";
 }
 
 /** "18 Oct 2026" */
-export function formatDate(iso: string): string {
-  return dateFormat.format(new Date(iso));
+export function formatDate(iso: string | null | undefined): string {
+  return iso ? dateFormat.format(new Date(iso)) : "date unknown";
 }
 
 /** "18 Oct" */

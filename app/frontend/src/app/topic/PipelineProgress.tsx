@@ -57,7 +57,13 @@ export function PipelineProgress({ pipeline }: { pipeline: NonNullable<Topic["pi
     return () => clearInterval(timer);
   }, [active, router]);
 
-  const runs = pipeline.state === "queued" ? [] : latestPipeline(pipeline.runs);
+  // While a run is going, only its own steps count: older runs' steps would show a finished or failed run that isn't this one.
+  const runs =
+    pipeline.state === "queued"
+      ? []
+      : pipeline.state === "running" && pipeline.since
+        ? latestPipeline(pipeline.runs.filter((r) => Date.parse(r.startedAt) >= Date.parse(pipeline.since!) - 1000))
+        : latestPipeline(pipeline.runs);
   if (!active && runs.length === 0) return null;   // never collected
 
   const states: StepState[] = STEPS.map((step) => {
