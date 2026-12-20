@@ -30,6 +30,12 @@ PakPulse is also the team's **Design and Analysis of Algorithms course project**
 
 ## Update log
 
+### 2026-12-20: Pakistan Air Force topic and labelling prompt v3 (Rohail)
+
+- **New topic:** Pakistan Air Force, with 29 keywords (16 English, 7 Urdu, 6 Roman Urdu) and no key accounts. `Air Chief Marshal` was dropped after it pulled in an Indian Air Force tribute post; the description now says posts about other countries' air forces with no link to the PAF are off-topic.
+- **Prompt `label-v3`:** a post about another country's military, government or economy is off-topic unless it involves the topic's subject (a joint exercise, a clash, a deal or a comparison). Mood is now the writer's own tone, so a tribute is positive even when its stance is critical or off-topic. Under `label-v2`, the Indian tribute post was labelled critical and negative, both at 0.99. Part of open question 17.
+- **Not done:** not yet tested on a collection round. Posts labelled earlier keep their `label-v2` labels.
+
 ### 2026-12-20: AI switched to GPT-6 Luna on OpenRouter (Hasaan)
 
 - **What:** every AI call (labels, narrative names, the brief) now uses `openai/gpt-6-luna` through OpenRouter ([D-029](DECISIONS.md#d-029-label-with-gpt-6-luna-through-openrouter)), closing open question 18. `GroqClient` became the provider-neutral `LlmClient`; the `Llm` section of `appsettings.json` picks the service and models.
