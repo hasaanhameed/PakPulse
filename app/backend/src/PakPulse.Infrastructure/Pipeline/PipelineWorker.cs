@@ -50,7 +50,9 @@ public sealed class PipelineWorker(PipelineQueue queue, IServiceScopeFactory sco
                 await s.GetRequiredService<BriefWriter>().RunAsync(topicId, stoppingToken);
                 logger.LogInformation("Pipeline for topic {TopicId}: done", topicId);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            // TaskCanceledException from an HTTP timeout is also an OperationCanceledException; only a real
+            // shutdown (stoppingToken) may escape, or the background service would stop the whole app.
+            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
                 logger.LogError(ex, "Pipeline for topic {TopicId} stopped", topicId);
             }
