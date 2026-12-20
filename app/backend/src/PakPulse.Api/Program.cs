@@ -46,11 +46,16 @@ app.MapGet("/health/db", async (PakPulseDbContext db) =>   // db is supplied by 
 
 app.MapPost("/topics", async (NewTopic body, PakPulseDbContext db) =>
 {
+    if (string.IsNullOrWhiteSpace(body.Name)) return Results.BadRequest("The topic needs a name.");
+    var keywords = (body.Keywords ?? []).Where(k => !string.IsNullOrWhiteSpace(k.Keyword)).ToList();
+    if (keywords.Any(k => k.Language is not (Language.En or Language.Ur or Language.RomanUr)))
+        return Results.BadRequest("Keywords must be en, ur or roman_ur.");
     var topic = new Topic
     {
-        Name = body.Name,
+        Name = body.Name.Trim(),
         Description = body.Description,
-        Keywords = body.Keywords.Select(k => new TopicKeyword { Keyword = k.Keyword, Language = k.Language }).ToList(),
+        Keywords = keywords.Select(k => new TopicKeyword { Keyword = k.Keyword.Trim(), Language = k.Language })
+            .DistinctBy(k => k.Keyword.ToLowerInvariant()).ToList(),   // once per topic, whatever the language
     };
     db.Topics.Add(topic);
     await db.SaveChangesAsync();
