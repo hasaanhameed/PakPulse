@@ -39,12 +39,17 @@ public class TopicEditor(PakPulseDbContext db)
         var accounts = new List<TopicAccount>();
         foreach (var a in input.Accounts)
         {
-            if (!Labels.TryParse(a.Platform, out Platform platform)) throw new ArgumentException($"Unknown platform \"{a.Platform}\".");
+            // PakPulse collects from X only (Instagram and Threads were dropped on 2026-12-20).
+            if (!Labels.TryParse(a.Platform, out Platform platform) || platform != Platform.X)
+                throw new ArgumentException($"Key accounts must be X accounts, not \"{a.Platform}\".");
             if (!Labels.TryParse(a.Category, out AccountCategory category)) throw new ArgumentException($"Unknown account type \"{a.Category}\".");
             var handle = a.Handle.Trim().TrimStart('@');
             if (handle.Length == 0 || accounts.Any(x => x.Platform == platform && x.Handle.Equals(handle, StringComparison.OrdinalIgnoreCase))) continue;
             accounts.Add(new TopicAccount { TopicId = topicId, Platform = platform, Handle = handle, Category = category });
         }
+
+        // The database allows each keyword once per topic, whatever its language: keep the first.
+        keywords = keywords.DistinctBy(k => k.Keyword.ToLowerInvariant()).ToList();
 
         db.TopicKeywords.RemoveRange(topic.Keywords);
         db.TopicAccounts.RemoveRange(topic.Accounts);
