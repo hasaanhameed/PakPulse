@@ -44,8 +44,10 @@ function explain(error: string | null): string {
   if (!error) return "The step stopped without a reason. Resume to try again.";
   if (error.includes("returned no tweets") || error.includes("busy"))
     return "X didn't return any posts: the collection service was busy. Try again later; failed tries cost about half a cent.";
+  if (error.includes("credit is used up"))
+    return "The AI service has run out of credit. Posts not labelled yet are picked up once it is topped up.";
   if (error.includes("rate limit"))
-    return "The AI's free daily allowance ran out. Posts not labelled yet are picked up by the next run.";
+    return "The AI service is busy right now. Resume in a while; posts not labelled yet are picked up then.";
   if (error.includes("too few")) return "Not enough posts yet to find storylines. Collect another round.";
   if (error.includes("No narratives yet")) return "No storylines yet, so there's nothing to brief on. Collect more posts first.";
   if (error.includes("backend restarted")) return "Stopped because PakPulse restarted. Resume to finish.";
