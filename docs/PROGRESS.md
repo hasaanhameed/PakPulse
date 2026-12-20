@@ -32,6 +32,13 @@ PakPulse is also the team's **Design and Analysis of Algorithms course project**
 
 Newest first. One entry per round of work: what changed and where to read about it.
 
+### 2026-12-20: End-to-end test, bug fixes, X only (Hasaan)
+
+- **Tested:** 47 API checks (good and bad input for every endpoint, data consistency for all five topics) and 254 dashboard page loads (every page and filter for every topic, unknown ids, an Urdu search), plus an independent code review. All pass after the fixes, with no server errors. Test data was removed afterwards.
+- **Fixed:** the Posts page crashed on posts with no date (44 posts; dates now come from the tweet id, which encodes the time, checked to within a second on 308 dated posts); a network timeout in the background worker could stop the whole backend; an empty search result could overwrite a known post's likes with zeros; a failed fill-in threw away search results already paid for; the brief counted off-topic posts; "Confirm" in the review queue saved the dashboard's simplified values (mixed mood as neutral); the same keyword in two languages gave an error; creating a topic accepted a blank name or keywords marked mixed; the overview could show "NaN"; the timeline briefly showed the previous run when a new one started; a brief written before 5 a.m. Pakistan time got the day before's date; narrative naming spend was lost when the step failed.
+- **X only:** Instagram and Threads removed from the dashboard (filters, figures, account options) and the docs ([D-028](DECISIONS.md#d-028-x-only-no-instagram-or-threads)).
+- **Known, not fixed:** unknown post, narrative or brief ids answer HTTP 200 with a "Nothing here" message instead of 404 (Next.js streams the page before it knows); the manual step endpoints don't check whether the background pipeline is running the same topic.
+
 ### 2026-12-19: First real data on the dashboard (Hasaan)
 
 - **Result:** four of the five topics have real posts, narratives and a brief: Navy 63 posts (5 narratives), Army & ISPR 88 (5), IMF 93 (6), Petrol prices 24 (2). Lahore smog has 11 on-topic posts, too few for narratives yet (X returned almost nothing for its keywords twice).
@@ -227,9 +234,9 @@ Newest first. One entry per round of work: what changed and where to read about 
 
 - [ ] 1. Confirm the [open questions](#open-questions). *Most resolved; 7, 9, 13, 14 and 16 still open.*
 - [x] 2. Choose the demo topic, ~10 keywords (English / Urdu / Roman Urdu) and key accounts. *Five topics with 10 keywords each (2026-12-19); no key accounts yet.*
-- [ ] 3. Set up accounts and spending caps (Apify / twitterapi.io, Threads API app, LLM provider). *Apify (free plan, $5/month, hard cap per run) and Groq (free plan) done 2026-12-19; Threads app not started; twitterapi.io shut down.*
+- [ ] 3. Set up accounts and spending caps (Apify / twitterapi.io, LLM provider). *Apify (free plan, $5/month, hard cap per run) and Groq (free plan) done 2026-12-19; twitterapi.io shut down.*
 - [ ] 4. Repo scaffolding: database *done (Supabase, 2026-10-20)*; backend Core layer *done (2026-11-11)*, Infrastructure *done (2026-11-16)*, Api with database health check *done (2026-11-16)*; no separate NLP service ([D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)).
-- [ ] 5. Collectors (X first, then Instagram, then Threads), each tested on 100 posts. *X done on real data (2026-12-19, [D-027](DECISIONS.md#d-027-collect-x-posts-with-the-lance_api-apify-actor)); Instagram and Threads not started.*
+- [x] 5. X collector, tested on 100 posts. *X done on real data (2026-12-19, [D-027](DECISIONS.md#d-027-collect-x-posts-with-the-lance_api-apify-actor)); Instagram and Threads dropped 2026-12-20, [D-028](DECISIONS.md#d-028-x-only-no-instagram-or-threads).*
 - [x] 6. Cleaning + language tagging (2026-12-19, first on mock data, now on real posts; [D-024](DECISIONS.md#d-024-cleaning-rules-and-language-tagging-in-the-backend)).
 - [x] 7. LLM labelling (mood, stance, sarcasm + confidence) (2026-12-19, first on mock data, now on real posts; [D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)).
 - [x] 8. Embeddings + narrative grouping (2026-12-19, first on mock data, now on real posts; [D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)).
@@ -261,8 +268,6 @@ Prototype budget: **Rs 2,000 (one-off)**. All figures are in Pakistani Rupees at
 | Item | Estimated | Actual |
 |---|---|---|
 | X data (~5,000 tweets) | Rs 200–550 | ≈ Rs 62 so far (≈ $0.22 of Apify's free $5 credit: tests, failed xquik runs, round 1) |
-| Instagram data (~500–1,000 posts) | Rs 400–750 | |
-| Threads | Free (official API); fallback ~Rs 250–650 | |
 | AI analysis | Rs 300–800 | Rs 0 so far (Groq free plan, ≈ 1,400 posts a day; ≈ $0.08 at list price so far) |
 | Hosting | Rs 0 (local app + Supabase free plan) | Rs 0 |
 | **Total** | **~Rs 1,000–2,000** | **Rs 0 paid** (all within free plans) |
@@ -271,7 +276,6 @@ Budget tips:
 - Test on 100 posts first.
 - Set a spending cap on each service.
 - Never re-scrape for a demo.
-- If money runs short, cut Instagram first, since X alone tells most of the story.
 - Apify's Free plan gives $5 of credit a month (account created 2026-12-19).
 
 ## Open questions
@@ -307,7 +311,6 @@ See [Architecture → Risks and constraints](ARCHITECTURE.md#risks-and-constrain
 - Scraper reliability: X scrapers on Apify fail or return empty results at busy times ([Notes](NOTES.md#collecting-x-posts)); the paid fallbacks are Apify's $19/month plan (`apidojo`) or the official X API.
 - Groq free-plan limits (~1,400 labelled posts a day).
 - Roman Urdu and sarcasm accuracy.
-- Threads API app review delay.
 - Price changes and exchange-rate movement.
 
 ## Next steps after the prototype

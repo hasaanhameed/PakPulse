@@ -18,8 +18,8 @@
 | ID | Title | Status |
 |---|---|---|
 | [D-001](#d-001-do-not-build-our-own-scrapers) | Do not build our own scrapers | Accepted |
-| [D-002](#d-002-use-ready-made-scraping-services-for-x-and-instagram) | Use ready-made scraping services for X and Instagram | Accepted |
-| [D-003](#d-003-use-the-official-threads-api-for-threads) | Use the official Threads API for Threads | Accepted |
+| [D-002](#d-002-use-ready-made-scraping-services-for-x-and-instagram) | Use ready-made scraping services for X and Instagram | Accepted for X; Instagram part superseded by D-028 |
+| [D-003](#d-003-use-the-official-threads-api-for-threads) | Use the official Threads API for Threads | Superseded by D-028 |
 | [D-004](#d-004-do-not-use-the-official-x-api-for-now) | Do not use the official X API for now | Accepted |
 | [D-005](#d-005-no-historical-data) | No historical data | Accepted |
 | [D-006](#d-006-monitor-key-accounts-and-a-small-keyword-set) | Monitor key accounts and a small keyword set | Accepted |
@@ -44,6 +44,7 @@
 | [D-025](#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend) | Label posts with Groq (gpt-oss-20b) from the backend | Accepted |
 | [D-026](#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model) | Narratives in the backend with a local open-source embedding model | Accepted |
 | [D-027](#d-027-collect-x-posts-with-the-lance_api-apify-actor) | Collect X posts with the lance_api Apify actor | Accepted |
+| [D-028](#d-028-x-only-no-instagram-or-threads) | X only: no Instagram or Threads | Accepted |
 
 ---
 
@@ -60,7 +61,7 @@
 
 ### D-002 Use ready-made scraping services for X and Instagram
 
-- **Date:** 2026-10-14 · **Status:** Accepted
+- **Date:** 2026-10-14 · **Status:** Accepted for X; the Instagram part is superseded by [D-028](#d-028-x-only-no-instagram-or-threads) (2026-12-20)
 - **Context:** We need X and Instagram data cheaply and reliably without running scrapers ourselves ([D-001](#d-001-do-not-build-our-own-scrapers)).
 - **Decision:** Use pay-per-result scraping services (e.g. Apify, twitterapi.io) for X and Instagram.
 - **Consequences:** The services handle blocking and maintenance, and they are far cheaper than the official X API ([D-004](#d-004-do-not-use-the-official-x-api-for-now)). ToS risk is reduced, because the scraping runs on their infrastructure, but it is **not zero**, so a legal view is still needed. Which provider to use for X is **TBD — to confirm with the team**.
@@ -69,7 +70,7 @@
 
 ### D-003 Use the official Threads API for Threads
 
-- **Date:** 2026-10-14 · **Status:** Accepted
+- **Date:** 2026-10-14 · **Status:** Superseded by [D-028](#d-028-x-only-no-instagram-or-threads) (2026-12-20)
 - **Context:** Meta offers a free official Threads API, but keyword search is rationed (reported ~500 queries per rolling 7 days).
 - **Decision:** Use Meta's official Threads API for Threads data.
 - **Consequences:** Free, and the quota is enough for a few core keywords. It may require Meta app review, which can take time. **Fallback:** buy ~300 Threads posts via Apify (~Rs 250–650), or demo with X + Instagram only.
@@ -279,6 +280,15 @@
 - **Consequences:** It worked first time (39 posts in 18 seconds in a test; 90 posts for the Navy topic's ten keywords in about a minute). ~6,000 posts cost about $1.80, inside Apify's free $5 a month. A round can't pass 19 posts per keyword on the free plan, so niche keywords give fewer posts (Navy: 90 of 150). Reliability over many days is still to be seen; the fallbacks are a paid Apify plan with `apidojo`, or the official X API.
 - **Alternatives considered:** xquik (unreliable today), `danek/twitter-scraper` (returned 0 posts in a test), `altimis/scweet` (also at capacity; 3,000-post trial), twitterapi.io (shut down), `apidojo` on a paid plan, the official X API.
 - **See also:** [Progress](PROGRESS.md) · [Backend guide](../app/backend/CLAUDE.md#api-endpoints)
+
+### D-028 X only: no Instagram or Threads
+
+- **Date:** 2026-12-20 · **Status:** Accepted (Hasaan)
+- **Context:** The plan was X, Instagram and Threads ([D-002](#d-002-use-ready-made-scraping-services-for-x-and-instagram), [D-003](#d-003-use-the-official-threads-api-for-threads)). Only the X collector was built, and the dashboard still showed empty Instagram and Threads figures and filters.
+- **Decision:** PakPulse collects from **X only**. Instagram and Threads are not planned; their filters, figures and account options were removed from the dashboard and the docs, and key accounts must be X accounts.
+- **Consequences:** A simpler dashboard and no Threads app review or Instagram cost. The database still lists `instagram` and `threads` as allowed platform values (changing that needs a migration script); they are unused. Adding a platform later means a new `ISourceCollector` ([D-015](#d-015-common-interface-for-every-data-source)) and bringing the dashboard's platform parts back.
+- **Alternatives considered:** keeping Instagram and Threads as "planned" (they cost money or app review and weren't going to be built for the prototype).
+- **See also:** [Architecture → Data sources](ARCHITECTURE.md#data-sources) · [Progress](PROGRESS.md)
 
 ---
 

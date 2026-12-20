@@ -26,7 +26,7 @@ PakPulse does aggregate analysis only. It does not profile individuals.
 
 ## Platforms and languages
 
-- **Platforms (initial):** X (Twitter) now; Instagram and Threads planned. YouTube, Telegram, Bluesky, news (GDELT/RSS) and Reddit may be added later.
+- **Platform:** X (Twitter) only. Other sources (e.g. news via GDELT/RSS) may be added later.
 - **Languages:** English, Urdu (Urdu script) and Roman Urdu (Urdu written in Latin script, often mixed with English).
 - **Current trends only.** There is no historical analysis.
 
@@ -39,7 +39,7 @@ PakPulse does aggregate analysis only. It does not profile individuals.
 | Database | PostgreSQL + pgvector (Supabase for the prototype) |
 | NLP steps | Inside the .NET backend: ONNX Runtime with the open-source multilingual-e5-small model, ML.NET k-means |
 | AI | Groq LLM API (gpt-oss-20b for labels, gpt-oss-120b for narrative names and briefs) |
-| Data sources | X through the `lance_api` scraper on Apify; Meta Threads API planned |
+| Data source | X, through the `lance_api` scraper on Apify |
 | Local run | Backend and dashboard run on a laptop; the database is on Supabase |
 
 ## Course project

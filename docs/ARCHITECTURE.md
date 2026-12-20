@@ -32,7 +32,7 @@ flowchart TB
     API --> NLP[NLP steps in the backend<br/>clean, label, embed, narratives]
     COL --> DB
     NLP --> DB
-    COL --> SRC[Scraping services<br/>Apify lance_api for X; Threads API later]
+    COL --> SRC[Scraping service<br/>Apify lance_api for X]
     NLP --> LLM[LLM API, Groq<br/>labels, narrative names, briefs]
     NLP --> EMB[Embedding model<br/>local, open source]
 ```
@@ -43,11 +43,11 @@ flowchart TB
 |---|---|---|---|
 | **Dashboard** | Next.js, with hand-drawn SVG charts ([D-022](DECISIONS.md#d-022-dashboard-look-the-forest-frame)) | Create topics and keywords. View trend charts, the mood and stance breakdown, top narratives, sample posts and the AI daily brief. Work the human review queue. | Talks **only** to the Backend API. See [Frontend design](../app/frontend/DESIGN.md). |
 | **Backend API** | ASP.NET Core + Entity Framework Core | The single front door for the dashboard. Manages topics, serves results, and triggers collection and analysis runs. | See [Backend guide](../app/backend/CLAUDE.md). |
-| **Collector jobs** | Inside the .NET backend: "Collect now" queues a full run that a background worker (`PipelineWorker`) runs one topic at a time. Hangfire is the plan for scheduled collection later | Call the scraping services and the Threads API, save raw results, and normalise every platform into one common post format. | One `ISourceCollector` per source. |
+| **Collector jobs** | Inside the .NET backend: "Collect now" queues a full run that a background worker (`PipelineWorker`) runs one topic at a time. Hangfire is the plan for scheduled collection later | Call the scraping service, save raw results, and normalise every platform into one common post format. | One `ISourceCollector` per source. |
 | **Database** | PostgreSQL + pgvector, hosted on Supabase for the prototype ([D-020](DECISIONS.md#d-020-host-the-prototype-database-on-supabase)) | Topics, raw posts, cleaned posts, labels, embeddings, narratives and briefs. | The single store ([D-011](DECISIONS.md#d-011-single-postgresql-database-with-pgvector)). Details: [Database](DATABASE.md). |
 | **NLP steps** | Inside the .NET backend ([D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model); the Python service of [D-010](DECISIONS.md#d-010-add-a-python-nlp-service) is not used for the prototype) | Clean text and detect language. Send posts to the LLM in batches for mood, stance and sarcasm. Compute embeddings with a local open-source model, group posts into narratives with k-means, and draft the daily brief. | Part of the backend. |
 | **LLM API** | External: Groq, free plan ([D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)) | Labelling (`gpt-oss-20b`) and brief writing (`gpt-oss-120b`). | [D-012](DECISIONS.md#d-012-two-tier-llm-via-api) |
-| **Scraping services** | External: Apify, the `lance_api/x-tweet-scraper-api` actor for X ([D-027](DECISIONS.md#d-027-collect-x-posts-with-the-lance_api-apify-actor)); Instagram via Apify and the Meta Threads API later | Source data. | [D-001](DECISIONS.md#d-001-do-not-build-our-own-scrapers) to [D-004](DECISIONS.md#d-004-do-not-use-the-official-x-api-for-now) |
+| **Scraping services** | External: Apify, the `lance_api/x-tweet-scraper-api` actor for X ([D-027](DECISIONS.md#d-027-collect-x-posts-with-the-lance_api-apify-actor)) | Source data. | [D-001](DECISIONS.md#d-001-do-not-build-our-own-scrapers) to [D-004](DECISIONS.md#d-004-do-not-use-the-official-x-api-for-now) |
 
 > The NLP work was first planned as a separate Python service (D-010). For the prototype it all runs in the .NET backend ([D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)).
 
@@ -56,8 +56,8 @@ flowchart TB
 | Platform | Approach | Decision |
 |---|---|---|
 | X (Twitter) | Pay-per-result scraping service: Apify, `lance_api/x-tweet-scraper-api` ($0.30 per 1,000; 19 posts per keyword on the free plan). Quirks: [Notes](NOTES.md#collecting-x-posts) | [D-002](DECISIONS.md#d-002-use-ready-made-scraping-services-for-x-and-instagram), [D-004](DECISIONS.md#d-004-do-not-use-the-official-x-api-for-now) |
-| Instagram | Apify, pay per result (not built yet) | [D-002](DECISIONS.md#d-002-use-ready-made-scraping-services-for-x-and-instagram) |
-| Threads | Meta's free official Threads API (rationed). Fallback: buy via Apify (not built yet) | [D-003](DECISIONS.md#d-003-use-the-official-threads-api-for-threads) |
+
+X is the only platform ([D-028](DECISIONS.md#d-028-x-only-no-instagram-or-threads)); Instagram and Threads were dropped on 2026-12-20.
 
 - No in-house scraping ([D-001](DECISIONS.md#d-001-do-not-build-our-own-scrapers)) and no historical data ([D-005](DECISIONS.md#d-005-no-historical-data)).
 - Collection targets curated key accounts plus a small keyword set ([D-006](DECISIONS.md#d-006-monitor-key-accounts-and-a-small-keyword-set)), with the most-engaged posts first and retweets counted, not collected ([D-007](DECISIONS.md#d-007-collect-smart)).
@@ -159,8 +159,6 @@ All figures are in Pakistani Rupees, converted at ~Rs 278 per USD. Services bill
 | Source | Approx. cost per 1,000 posts |
 |---|---|
 | X via scraping services | Rs 40–110 |
-| Instagram via Apify | Rs 420–750 |
-| Threads via scraping services | Rs 830–2,220 (official API free but rationed) |
 | Official X API (comparison) | ~Rs 1,390 |
 
 **Prototype (one-off, ~Rs 2,000 budget):** an estimated ~Rs 1,000–2,000 in total for data and AI, with no hosting cost. The itemised budget and actual spend are tracked in [Progress → Budget tracker](PROGRESS.md#budget-tracker).
@@ -179,7 +177,6 @@ All figures are in Pakistani Rupees, converted at ~Rs 278 per USD. Services bill
 - **Data protection:** InfinityX Digital LTD is UK-based, so UK GDPR applies. Public posts are still personal data. A DPIA and a legitimate-interest basis are needed. Keep to aggregate analysis (see [Ethical boundary](#ethical-boundary)).
 - **Hosting and data residency:** the client may require hosting in Pakistan. This matters beyond the prototype. The prototype database is on Supabase in Mumbai; we plan to self-host afterwards ([D-020](DECISIONS.md#d-020-host-the-prototype-database-on-supabase)).
 - **Accuracy:** Roman Urdu and sarcasm detection are unproven until tested on a labelled domain set.
-- **Threads API app review** may delay Threads data ([D-003](DECISIONS.md#d-003-use-the-official-threads-api-for-threads)).
 - **Pakistan X access history:** X was blocked in Pakistan from Feb 2024 to May 2025. This affects comparisons with older local data, but API access from servers abroad is unaffected.
 - **Existing subscriptions:** check whether the client already has a monitoring subscription whose data could be used.
 - **Prices** are point-in-time estimates and must be re-verified.

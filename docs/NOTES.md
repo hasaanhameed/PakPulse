@@ -95,10 +95,15 @@
 - **`next dev` may stop once to show an upgrade notice;** start it again. We upgraded to 16.5.3 for 7 moderate security advisories (`npm audit` now clean). Upgrades are always the team's call.
 - **"Can't reach the backend":** the backend isn't running (or is restarting).
 
+## Testing (2026-12-20)
+
+- **No browser access for Claude** in these sessions (the Chrome extension wasn't connected), so testing was API calls, page loads with each topic's cookie, a check of the dashboard server's log for errors, and a code review. Click-through testing of the buttons is still worth doing by hand.
+- **lance_api sometimes leaves out a tweet's date.** X post ids encode their time, so `TweetIds.TimeOf` reads it from the id (within a second of the real date on 308 posts).
+- **Rendered HTML hides client-side errors:** with streaming, an error page can be drawn in the browser after the HTML arrives. Check the dashboard server's log (`⨯` lines), not just the status code.
+
 ## Ideas not done yet
 
 - More collection rounds (gives growth trends; Lahore smog needs posts).
 - A higher review threshold, or a random sample, to build the labelled test set (open question 9).
 - DAA benchmarks on the real posts now that saved rounds exist.
-- Instagram and Threads collectors.
 - A legal view on scrapers before any client use (D-002).

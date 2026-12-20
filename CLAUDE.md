@@ -8,7 +8,7 @@
 
 ## Project summary
 
-PakPulse is a social media listening and analysis system built by **InfinityX Digital LTD** (London) for a PR client. It collects recent posts on a topic from X, Instagram and Threads, then labels each post for mood, stance and sarcasm in English, Urdu and Roman Urdu. It groups the posts into narratives and reports the results on a dashboard with an evidence-linked daily brief. Full overview: [README](README.md).
+PakPulse is a social media listening and analysis system built by **InfinityX Digital LTD** (London) for a PR client. It collects recent posts on a topic from X, then labels each post for mood, stance and sarcasm in English, Urdu and Roman Urdu. It groups the posts into narratives and reports the results on a dashboard with an evidence-linked daily brief. Full overview: [README](README.md).
 
 ## Current phase
 

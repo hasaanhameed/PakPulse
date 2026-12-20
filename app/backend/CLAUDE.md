@@ -17,7 +17,7 @@
 The backend is the **single front door** for the dashboard. It contains:
 
 - **Backend API:** topic management, triggering collection and analysis runs, and serving results to the dashboard.
-- **Collector jobs:** call the scraping services and the Threads API, store the raw data, and normalise it into the common post format.
+- **Collector jobs:** call the scraping service (Apify, for X), store the raw data, and normalise it into the common post format.
 
 NLP work (cleaning, labelling, embeddings, narratives, brief) also runs in the backend ([D-026](../../docs/DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)); the separate Python service first proposed in D-010 is not used for the prototype. See [Architecture → Components](../../docs/ARCHITECTURE.md#components).
 
@@ -43,7 +43,7 @@ NLP work (cleaning, labelling, embeddings, narratives, brief) also runs in the b
 
 ## Conventions (must follow)
 
-- **One `ISourceCollector` implementation per source** (X, Instagram, Threads), so swapping a provider is a single-class change ([D-015](../../docs/DECISIONS.md#d-015-common-interface-for-every-data-source)).
+- **One `ISourceCollector` implementation per source** (only X today, [D-028](../../docs/DECISIONS.md#d-028-x-only-no-instagram-or-threads)), so swapping a provider is a single-class change ([D-015](../../docs/DECISIONS.md#d-015-common-interface-for-every-data-source)).
 - **Never scrape platforms directly** or bypass platform blocking ([D-001](../../docs/DECISIONS.md#d-001-do-not-build-our-own-scrapers)).
 - **Deduplicate by platform + post ID.** Never analyse a post twice ([D-016](../../docs/DECISIONS.md#d-016-never-analyse-the-same-post-twice)).
 - **Store raw responses as JSONB, untouched.** Cleaning writes to separate records.
@@ -58,7 +58,7 @@ NLP work (cleaning, labelling, embeddings, narratives, brief) also runs in the b
 These follow the milestones in [Progress](../../docs/PROGRESS.md#prototype-milestones):
 
 1. Backend project setup, with models matching the [existing tables](../../docs/DATABASE.md) and a connection test against Supabase.
-2. Collectors: X first, then Instagram, then Threads, each tested on 100 posts.
+2. The X collector, tested on 100 posts (X only, [D-028](../../docs/DECISIONS.md#d-028-x-only-no-instagram-or-threads)).
 3. Cleaning + language tagging.
 4. Hand-off to labelling, embeddings and narratives, then the endpoints the dashboard needs.
 

@@ -117,7 +117,7 @@ The database rejects any other value.
 
 | Field | Allowed values |
 |---|---|
-| Platform | `x`, `instagram`, `threads` |
+| Platform | `x`, `instagram`, `threads` (only `x` is used: [D-028](DECISIONS.md#d-028-x-only-no-instagram-or-threads)) |
 | Language | `en`, `ur`, `roman_ur`, `mixed`, `other` (keywords: `en`, `ur`, `roman_ur` only) |
 | Sentiment | `positive`, `negative`, `neutral`, `mixed` |
 | Emotion | `anger`, `worry`, `humour`, `disappointment`, `hope`, `none` |

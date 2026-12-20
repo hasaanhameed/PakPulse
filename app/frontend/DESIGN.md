@@ -51,7 +51,7 @@ The first version explained everything in sentences. Now:
 - **Long summaries are cut to two lines** in lists; the full text is on the detail page.
 - **Compact post cards** (brief sources) show stance and mood only. The post page has every label.
 - **Confidence is a signal meter plus the score:** four rising bars, then the number ([ConfidenceMeter.tsx](src/components/ConfidenceMeter.tsx)).
-- **Platforms have small outline icons** ([PlatformIcon.tsx](src/components/PlatformIcon.tsx)). They are our own simple marks, not the official logos. X sits in a rounded square so it never reads as a close button.
+- **Posts carry a small X mark** ([PlatformIcon.tsx](src/components/PlatformIcon.tsx)), our own simple mark, not the official logo, in a rounded square so it never reads as a close button. X is the only platform ([D-028](../../docs/DECISIONS.md#d-028-x-only-no-instagram-or-threads)).
 
 ## Color palette
 

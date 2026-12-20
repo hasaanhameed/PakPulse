@@ -9,7 +9,7 @@
 ## The pipeline in plain language
 
 1. **Set topics.** An analyst enters keywords and key accounts in English, Urdu and Roman Urdu ([D-006](DECISIONS.md#d-006-monitor-key-accounts-and-a-small-keyword-set)).
-2. **Collect.** The collector pulls the latest posts from X, Instagram and Threads. The prototype uses 2–3 manual collection rounds; later collection will be hourly ([D-007](DECISIONS.md#d-007-collect-smart)).
+2. **Collect.** The collector pulls the latest posts from X. The prototype uses 2–3 manual collection rounds; later collection will be hourly ([D-007](DECISIONS.md#d-007-collect-smart)).
 3. **Save the originals.** Raw responses are stored untouched so they can be re-processed when models improve.
 4. **Clean.** Remove duplicates and spam, normalise all platforms into one format, and tag the language. Keyword matching uses KMP, and copy-paste duplicates are found with Rabin-Karp fingerprints ([Architecture → Algorithms](ARCHITECTURE.md#algorithms-daa-course-project)).
 5. **Analyse.** AI labels each post for mood, stance toward the topic and likely sarcasm, using context such as the parent post or thread where available. Posts are packed into LLM requests with greedy bin packing (First Fit Decreasing), so fewer requests are sent. Each label gets a confidence score, and uncertain posts go to a human for checking.
@@ -32,7 +32,7 @@ sequenceDiagram
     participant UI as Dashboard (Next.js)
     participant API as Backend API (ASP.NET Core)
     participant COL as Collector jobs
-    participant SRC as Scraping services / Threads API
+    participant SRC as Scraping service (Apify)
     participant DB as PostgreSQL + pgvector
     participant NLP as NLP steps (in the backend)
     participant LLM as LLM API
@@ -86,7 +86,7 @@ What the prototype does today. Each step records itself, with any error, in `pip
 | Situation | Intended behaviour |
 |---|---|
 | Scraping service down or erroring | The round is marked failed with the reason and its cost is still recorded; data already saved is kept; the next topic in the queue continues. Tweets returned without text are looked up again by link. Switching provider is a setting or a single class ([D-015](DECISIONS.md#d-015-common-interface-for-every-data-source), [D-027](DECISIONS.md#d-027-collect-x-posts-with-the-lance_api-apify-actor)). |
-| Quota hit (e.g. Threads ~500 queries / 7 days) | Stop querying that source and use the fallback in [D-003](DECISIONS.md#d-003-use-the-official-threads-api-for-threads) if approved. |
+| Free-plan limit hit (Apify lookups per minute, Groq tokens per day) | Wait and retry where the limit is per minute; stop and pick up on the next run where it is per day ([Notes](NOTES.md)). |
 | Spending cap reached | Every Apify run has a hard charge cap (`Apify:MaxChargeUsdPerRun`). Never raise a cap without approval from Rohail or Hasaan. |
 | LLM returns invalid JSON | Groq rejects answers that break the schema; the client asks again. Rate limits: wait and retry; if the daily free allowance is used up, the step stops and the next run picks up unlabelled posts. |
 | Too few posts for narratives | The step fails with "too few posts" (fewer than 16); collect another round. |
