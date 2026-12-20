@@ -7,6 +7,7 @@ import { PostCard } from "@/components/PostCard";
 import { getBrief, getPostsByIds, getTopic, listBriefs } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import styles from "./brief.module.css";
+import { CiteLink } from "./CiteLink";
 
 export const metadata: Metadata = { title: "Daily brief" };
 
@@ -66,14 +67,7 @@ export default async function BriefPage({ searchParams }: { searchParams: Promis
                         <>
                           <span className={styles.citesLabel}>Sources</span>
                           {item.cites.map((c) => (
-                            <a
-                              key={c}
-                              href={`#source-${c}`}
-                              className={`${styles.cite} tabular`}
-                              aria-label={`Source ${numberOf(c)}`}
-                            >
-                              {numberOf(c)}
-                            </a>
+                            <CiteLink key={c} postId={c} number={numberOf(c)} className={`${styles.cite} tabular`} />
                           ))}
                         </>
                       ) : (
@@ -87,7 +81,7 @@ export default async function BriefPage({ searchParams }: { searchParams: Promis
           ))}
         </article>
 
-        <aside className={styles.sources} aria-labelledby="sources-title">
+        <aside className={styles.sources} aria-labelledby="sources-title" data-sources-panel>
           <h2 id="sources-title" className={styles.sourcesTitle}>
             Sources <span className="muted tabular">{sources.length}</span>
           </h2>

@@ -14,8 +14,9 @@
   padding: 14px;
 }
 
-/* A brief source the reader jumped to. */
-.card:target {
+/* A brief source the reader jumped to: by link (:target) or by the brief's source numbers (data-selected). */
+.card:target,
+.card[data-selected] {
   border-color: var(--forest);
   box-shadow: inset 0 0 0 1px var(--forest);
 }
