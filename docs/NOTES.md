@@ -110,6 +110,7 @@ The same 330 posts, the same prompt (`label-v2`), schema and batches of 20, thro
 - **The "Collect now" queue lives in memory.** Restarting the backend loses queued and running runs. On startup, steps left "running" are marked failed ("the backend restarted"), so they don't look stuck. Re-queue after a restart.
 - **Fill in and process:** `POST /topics/{id}/pipeline?collect=false` doesn't collect new posts; it fills in posts that came without text, then cleans, labels, groups and writes the brief. Use it to repair or re-process a topic.
 - **Cancel run** stops a run after the call in progress (a long Groq or Apify call can take a minute). Posts already saved are kept; during collection the Apify run is aborted, since it would otherwise keep running and charging.
+- **Resume** (under a failed or unstarted step on the timeline) runs the pipeline again from that step, without collecting: `POST /topics/{id}/pipeline/resume?from=brief`. Every step works on what is already saved (new posts, unlabelled posts, posts without embeddings), so it picks up where the run stopped. On a failed collection the button says **Try again** and collects afresh.
 - **Every step records itself in `pipeline_runs`,** including why it couldn't run. The dashboard's timeline is built from these.
 - **Database-first:** schema changes are new SQL scripts in `app/database/migrations/` run in Supabase, then the C# models ([D-021](DECISIONS.md#d-021-database-first-sql-scripts-are-the-master-copy)). Script 004 (`keyword_hits`) was the latest.
 

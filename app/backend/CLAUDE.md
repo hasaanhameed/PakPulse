@@ -95,6 +95,7 @@ First endpoints (2026-12-19), for loading data. Provisional: the dashboard's end
 | `PUT /topics/{id}` | Saves the topic form: name, description, and the full keyword and account lists (replacing the old ones) |
 | `POST /posts/{id}/review` | Saves an analyst's confirmation or correction as a new human label (the AI label is kept) and resolves the post's review items |
 | `POST /topics/{id}/pipeline` | "Collect now": queues collect, clean, label, embed, narratives and brief to run in the background (`PipelineWorker`). 202 = started, 409 = already running. Round size: `?maxPosts=100…1000` (the dashboard's slider; 400 outside that range), else `Collection:MaxPostsPerRound`. The real ceiling is `Apify:MaxResultsPerQuery` (19) × keywords and accounts |
+| `POST /topics/{id}/pipeline/resume?from=…` | "Resume" on the timeline: queues the pipeline from a later step (`clean`, `label`, `embed`, `narratives` or `brief`; 400 otherwise), without collecting. 202 = started, 409 = already running. `GET /dashboard` gives a running or queued run's first step as `pipeline.from` |
 | `POST /topics/{id}/pipeline/cancel` | "Cancel run": drops a queued run, or stops a running one after its current call; its step is marked "Cancelled from the dashboard." and an Apify run in progress is aborted (its cost is still recorded). 202 = done, 409 = nothing to cancel |
 | `GET /dashboard?topicId=` | Everything the dashboard shows, in its own shapes (`app/frontend/src/lib/types.ts`); without `topicId`, the newest active topic. Off-topic posts and test rounds are left out |
 
