@@ -21,11 +21,11 @@ Each developer keeps their own copy of these on their own laptop. **Never put th
 | Secret name | What it's for | Where to get it | Cost |
 |---|---|---|---|
 | `ConnectionStrings:PakPulse` | The Supabase database | Ask Hasaan for the password. The format is in the [Backend guide](../app/backend/CLAUDE.md) | Free plan |
-| `Groq:ApiKey` | AI labelling, narrative names, the brief | Ask Hasaan, or make your own free key at [console.groq.com](https://console.groq.com) | Free plan (about 1,400 posts a day) |
+| `Groq:ApiKey` | Only if you switch the AI back to Groq (`Llm:Provider`) | Ask Hasaan, or make your own free key at [console.groq.com](https://console.groq.com) | Free plan (about 1,400 posts a day) |
 | `Apify:Token` | Collecting X posts | Ask Hasaan, or make your own free [Apify](https://apify.com) account and copy its API token | Free plan, $5 of credit a month |
-| `OpenRouter:ApiKey` | Paid AI models (OpenAI, Anthropic, DeepSeek and others through one account): the model tests now, and the labelling once the app switches from Groq ([open question 18](PROGRESS.md#open-questions)) | Ask Hasaan (his account; the key has a $2 spending limit) | Paid, a few cents per 1,000 posts |
+| `OpenRouter:ApiKey` | AI labelling, narrative names and the brief, with GPT-6 Luna ([D-029](DECISIONS.md#d-029-label-with-gpt-6-luna-through-openrouter)) | Ask Hasaan (his account; the key has a $2 spending limit) | Paid, a few cents per 1,000 posts |
 
-All four are needed. Don't raise the OpenRouter limit or buy credit without Hasaan's OK.
+The database, Apify and OpenRouter keys are needed; the Groq key is optional. Don't raise the OpenRouter limit or buy credit without Hasaan's OK.
 
 ## 3. Store the keys (user secrets)
 
@@ -83,19 +83,20 @@ Non-secret settings live in `app/backend/src/PakPulse.Api/appsettings.json`. The
 |---|---|---|
 | `Collection:MaxPostsPerRound` | 150 | Most posts one "Collect now" round fetches |
 | `Apify:MaxChargeUsdPerRun` | 1.0 | Hard cap on what one Apify run may cost |
-| `Groq:Model` / `Groq:StrongModel` | `openai/gpt-oss-20b` / `openai/gpt-oss-120b` | Model for labels / for narrative names and the brief |
+| `Llm:Provider` / `Llm:BaseUrl` | `OpenRouter` / `https://openrouter.ai/api/v1/` | Which AI service to call; the key is read from `{Provider}:ApiKey` |
+| `Llm:Model` / `Llm:StrongModel` | `openai/gpt-6-luna` / `openai/gpt-6-luna` | Model for labels / for narrative names and the brief |
 | `Labelling:ReviewThreshold` | 0.6 | Labels less sure than this go to the review queue |
 | `Budget:UsdToPkrRate` | 278 | Rate used to show spend in rupees |
 
-**Money rules:** "Collect now" costs a few cents on Apify and uses Groq's free daily allowance. Don't upgrade any plan, add a card, or raise a cap without Hasaan's OK (total budget about Rs 2,000). If the backend stops during a collection, the Apify run keeps going: stop it in the Apify console.
+**Money rules:** "Collect now" costs a few cents on Apify and a few cents of OpenRouter credit for the AI. Don't upgrade any plan, add a card, or raise a cap without Hasaan's OK (total budget about Rs 2,000). If the backend stops during a collection, the Apify run keeps going: stop it in the Apify console.
 
 ## 7. Waiting on decisions
 
 Not setup steps, but settle these before changing the labelling (details in [Progress → Open questions](PROGRESS.md#open-questions)):
 
 1. **Label definitions** (open question 17): is factual good news (a price cut, an IMF tranche arriving) *neutral* or *supportive*? Is regional maritime news that doesn't involve Pakistan's navy *neutral* or *off-topic*?
-2. **Which AI model to use** (open question 18): GPT-6 Luna, Claude Haiku 5.5 and DeepSeek V4.1 Flash were tested against the current model on the 330-post answer key ([Notes → AI labelling](NOTES.md#ai-labelling-groq)). Choosing one and switching the app is Hasaan's call.
+2. **Relabelling old posts:** posts labelled before the switch to GPT-6 Luna ([D-029](DECISIONS.md#d-029-label-with-gpt-6-luna-through-openrouter)) keep their older, less accurate labels. Relabelling them is Hasaan's call (it costs a little OpenRouter credit).
 
 ## When something goes wrong
 
-Known problems and fixes (font errors, "Can't reach the backend", scraper limits, Groq's daily limit) are in [Notes](NOTES.md).
+Known problems and fixes (font errors, "Can't reach the backend", scraper limits, AI limits) are in [Notes](NOTES.md).

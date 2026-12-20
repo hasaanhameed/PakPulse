@@ -86,9 +86,9 @@ What the prototype does today. Each step records itself, with any error, in `pip
 | Situation | Intended behaviour |
 |---|---|
 | Scraping service down or erroring | The round is marked failed with the reason and its cost is still recorded; data already saved is kept; the next topic in the queue continues. Tweets returned without text are looked up again by link. Switching provider is a setting or a single class ([D-015](DECISIONS.md#d-015-common-interface-for-every-data-source), [D-027](DECISIONS.md#d-027-collect-x-posts-with-the-lance_api-apify-actor)). |
-| Free-plan limit hit (Apify lookups per minute, Groq tokens per day) | Wait and retry where the limit is per minute; stop and pick up on the next run where it is per day ([Notes](NOTES.md)). |
+| Limit hit (Apify lookups per minute, the AI service's rate limit or credit) | Wait and retry where the limit is per minute; stop and pick up on the next run where it is per day ([Notes](NOTES.md)). |
 | Spending cap reached | Every Apify run has a hard charge cap (`Apify:MaxChargeUsdPerRun`). Never raise a cap without approval from Rohail or Hasaan. |
-| LLM returns invalid JSON | Groq rejects answers that break the schema; the client asks again. Rate limits: wait and retry; if the daily free allowance is used up, the step stops and the next run picks up unlabelled posts. |
+| LLM returns invalid JSON | The client asks again. Rate limits: wait and retry. If the OpenRouter credit is used up (HTTP 402), the step stops and the next run picks up unlabelled posts. |
 | Too few posts for narratives | The step fails with "too few posts" (fewer than 16); collect another round. |
 | Backend restarts during a run | The in-memory queue is lost; on startup, steps left running are marked failed. Re-queue with "Collect now" (or `?collect=false` to only fill in and process). |
 | Post already analysed | Skip it ([D-016](DECISIONS.md#d-016-never-analyse-the-same-post-twice)). |

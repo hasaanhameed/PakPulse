@@ -12,7 +12,7 @@
 
 **Picking this up?** Set up your laptop with [Setup](SETUP.md), then read [Notes → Start here](NOTES.md#start-here-rohail-2026-12-20): what we found and what to watch out for.
 
-The pipeline works **end to end on real X posts**: collect (Apify, `lance_api` actor) → clean → label (Groq) → embed (local model) → narratives → brief → dashboard. Everything runs in the .NET backend; the dashboard reads it through `GET /dashboard`, saves through the API, and shows each collection run as a step timeline.
+The pipeline works **end to end on real X posts**: collect (Apify, `lance_api` actor) → clean → label (GPT-6 Luna on OpenRouter) → embed (local model) → narratives → brief → dashboard. Everything runs in the .NET backend; the dashboard reads it through `GET /dashboard`, saves through the API, and shows each collection run as a step timeline.
 
 | Topic | Posts | Narratives | Brief |
 |---|---|---|---|
@@ -29,6 +29,12 @@ Figures from 2026-12-19, one round per topic. Spend so far: Apify ≈ $0.22 of t
 PakPulse is also the team's **Design and Analysis of Algorithms course project** (presentations in the last weeks of the semester). The plan is in [DAA course project](#daa-course-project).
 
 ## Update log
+
+### 2026-12-20: AI switched to GPT-6 Luna on OpenRouter (Hasaan)
+
+- **What:** every AI call (labels, narrative names, the brief) now uses `openai/gpt-6-luna` through OpenRouter ([D-029](DECISIONS.md#d-029-label-with-gpt-6-luna-through-openrouter)), closing open question 18. `GroqClient` became the provider-neutral `LlmClient`; the `Llm` section of `appsettings.json` picks the service and models.
+- **Checked:** a test call returned the right JSON at the expected price, and Lahore smog's brief for 20 Dec was rewritten with Luna through the app (9 claims, 7 cited posts).
+- **Not done:** posts labelled before the switch keep their `gpt-oss-20b` labels.
 
 ### 2026-12-20: Label quality check and setup guide (Hasaan)
 
@@ -275,7 +281,7 @@ Prototype budget: **Rs 2,000 (one-off)**. All figures are in Pakistani Rupees at
 | Item | Estimated | Actual |
 |---|---|---|
 | X data (~5,000 tweets) | Rs 200–550 | ≈ Rs 62 so far (≈ $0.22 of Apify's free $5 credit: tests, failed xquik runs, round 1) |
-| AI analysis | Rs 300–800 | Groq: Rs 0 (free plan, ≈ 1,400 posts a day). OpenRouter (model test, 2026-12-20): credit bought TBD — to confirm with Hasaan; ≈ $0.29 used (model comparison), key capped at $2 |
+| AI analysis | Rs 300–800 | Groq: Rs 0 until 2026-12-20 (free plan). OpenRouter from 2026-12-20 (GPT-6 Luna, ≈ $0.05 per 1,000 posts): credit bought TBD — to confirm with Hasaan; ≈ $0.29 used by the model comparison, key capped at $2 |
 | Hosting | Rs 0 (local app + Supabase free plan) | Rs 0 |
 | **Total** | **~Rs 1,000–2,000** | **OpenRouter credit only** (everything else within free plans) |
 
@@ -306,7 +312,7 @@ Budget tips:
 | 15 | **LLM request size limit** for bin packing: depends on the provider and model chosen in open question 3. | Resolved 2026-12-19: about 1,500 tokens of post text and at most 20 posts per request, to stay under the free plan's 8,000 tokens a minute |
 | 16 | **DAA project requirements document:** not issued yet. Once it is, check the plan against it (number of algorithms, report format, deadlines, presentation) and update the docs. | Open |
 | 17 | **Label definitions:** is factual good news (a price cut, an IMF tranche arriving) *neutral* or *supportive*? Is regional maritime news not involving Pakistan's navy *neutral* or *off-topic*? 42 of the 79 stance disagreements in the label check come from these ([Notes → Label quality](NOTES.md#label-quality-check-2026-12-20)). | Open |
-| 18 | **Stronger labelling model:** which model should label posts, replacing `gpt-oss-20b` on Groq? Tested on OpenRouter 2026-12-20: DeepSeek V4.1 Flash 91% stance (≈ $40/month at 150,000 posts), GPT-6 Luna 86% (≈ $8), Claude Haiku 5.5 85% (≈ $17), against 72% now ([Notes → Model comparison](NOTES.md#model-comparison-2026-12-20)). Switching needs code (an OpenRouter client) and Hasaan's approval (spending). | Open: tested, not chosen |
+| 18 | **Stronger labelling model:** which model should label posts, replacing `gpt-oss-20b` on Groq? Tested on OpenRouter 2026-12-20: DeepSeek V4.1 Flash 91% stance (≈ $40/month at 150,000 posts), GPT-6 Luna 86% (≈ $8), Claude Haiku 5.5 85% (≈ $17), against 72% now ([Notes → Model comparison](NOTES.md#model-comparison-2026-12-20)). Switching needs code (an OpenRouter client) and Hasaan's approval (spending). | Resolved 2026-12-20: GPT-6 Luna through OpenRouter (Hasaan; [D-029](DECISIONS.md#d-029-label-with-gpt-6-luna-through-openrouter)) |
 | — | Project name: **PakPulse**. | Resolved 2026-10-14 |
 | — | Client naming: **fully generic in all docs** (neither the end client nor the PR company is named). | Resolved 2026-10-14 |
 | — | Raw scraped data (collection round files): **not committed** (kept out via `.gitignore`). | Resolved 2026-10-14 |
@@ -318,7 +324,7 @@ See [Architecture → Risks and constraints](ARCHITECTURE.md#risks-and-constrain
 
 - Legal view on scraping services; UK GDPR / DPIA.
 - Scraper reliability: X scrapers on Apify fail or return empty results at busy times ([Notes](NOTES.md#collecting-x-posts)); the paid fallbacks are Apify's $19/month plan (`apidojo`) or the official X API.
-- Groq free-plan limits (~1,400 labelled posts a day).
+- OpenRouter credit: the key is capped at $2; labelling stops when it runs out.
 - Roman Urdu and sarcasm accuracy.
 - Price changes and exchange-rate movement.
 

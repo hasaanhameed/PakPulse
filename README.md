@@ -38,7 +38,7 @@ PakPulse does aggregate analysis only. It does not profile individuals.
 | Backend API + collectors | ASP.NET Core (.NET 10), Entity Framework Core, a background worker for "Collect now" |
 | Database | PostgreSQL + pgvector (Supabase for the prototype) |
 | NLP steps | Inside the .NET backend: ONNX Runtime with the open-source multilingual-e5-small model, ML.NET k-means |
-| AI | Groq LLM API (gpt-oss-20b for labels, gpt-oss-120b for narrative names and briefs) |
+| AI | GPT-6 Luna through OpenRouter, for labels, narrative names and briefs |
 | Data source | X, through the `lance_api` scraper on Apify |
 | Local run | Backend and dashboard run on a laptop; the database is on Supabase |
 

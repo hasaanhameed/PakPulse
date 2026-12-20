@@ -69,7 +69,7 @@ app/backend/
 ├── PakPulse.slnx              ← solution: groups the projects
 └── src/
     ├── PakPulse.Core/            ← entities (one per table), enums (one per allowed-values list), Algorithms/ (DAA course algorithms) Collection/ (ISourceCollector and the common post format) and Cleaning/ (text normaliser, language detector) and Labelling/ (ILlmClient, the labelling prompt), Embeddings/ (IEmbedder, vector helpers), Narratives/ (naming prompt) and Briefs/ (brief prompt and Markdown format); no packages
-    ├── PakPulse.Infrastructure/  ← database access: DbContext, one configuration per table, enum converter; Collection/ (the Apify X collector and its parser, PostIngestion, CollectionRunner); Cleaning/PostCleaner; Llm/GroqClient; Labelling/PostLabeller; Embeddings/ (E5Embedder, PostEmbedder); Narratives/NarrativeBuilder; Briefs/BriefWriter; Dashboard/DashboardReader; Topics/TopicEditor; Labelling/HumanReview; Pipeline/ (queue and background worker)
+    ├── PakPulse.Infrastructure/  ← database access: DbContext, one configuration per table, enum converter; Collection/ (the Apify X collector and its parser, PostIngestion, CollectionRunner); Cleaning/PostCleaner; Llm/LlmClient (any OpenAI-compatible service; OpenRouter now); Labelling/PostLabeller; Embeddings/ (E5Embedder, PostEmbedder); Narratives/NarrativeBuilder; Briefs/BriefWriter; Dashboard/DashboardReader; Topics/TopicEditor; Labelling/HumanReview; Pipeline/ (queue and background worker)
     └── PakPulse.Api/             ← the app you run: Program.cs (startup + endpoints); reads the connection string from user secrets
 ```
 
@@ -86,7 +86,7 @@ First endpoints (2026-12-19), for loading data. Provisional: the dashboard's end
 | `GET /topics` | Lists topics with keyword, post and round counts |
 | `POST /topics/{id}/collect?maxPosts=100&test=true` | Runs one collection round through the X collector (Apify; costs money, capped per run) |
 | `POST /topics/{id}/clean` | Cleans the topic's new posts and tags their language ([D-024](../../docs/DECISIONS.md#d-024-cleaning-rules-and-language-tagging-in-the-backend)); safe to run again |
-| `POST /topics/{id}/label?maxPosts=100&test=true` | Labels clean posts that have no label yet, with Groq ([D-025](../../docs/DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)); safe to run again. Takes minutes: the free plan allows about 8,000 tokens a minute |
+| `POST /topics/{id}/label?maxPosts=100&test=true` | Labels clean posts that have no label yet, with GPT-6 Luna through OpenRouter ([D-029](../../docs/DECISIONS.md#d-029-label-with-gpt-6-luna-through-openrouter)); safe to run again. Costs a little OpenRouter credit |
 | `POST /topics/{id}/embed` | Stores an embedding for each clean post that has none (local model, no cost); safe to run again |
 | `POST /topics/{id}/narratives` | Groups embedded posts into narratives and names them, replacing the topic's previous narratives ([D-026](../../docs/DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)) |
 | `GET /topics/{id}/narratives` | The topic's narratives, biggest first, with shares, growth and example posts |
@@ -128,6 +128,6 @@ The tables already exist in Supabase. What each one holds, the allowed values an
   Run it from `src/PakPulse.Api`. User secrets are stored outside the repo, in your user profile, so they can never be committed by accident. `Maximum Pool Size=10` keeps us under the pooler's connection limit.
 - **Or edit the file directly:** the same setting lives in `%APPDATA%\Microsoft\UserSecrets\<UserSecretsId>\secrets.json` (the id is in `PakPulse.Api.csproj`), as `{ "ConnectionStrings:PakPulse": "<the string above>" }`.
 - Committed config (`appsettings.json`) may hold the connection string **without** the password, or nothing at all.
-- **Other secrets** go in user secrets the same way: `Apify:Token` (the real X collector) and `Groq:ApiKey` (labelling, narrative names). Non-secret settings (Groq models, prices, labelling batch sizes, review threshold, embedding model folder, narrative settings, exchange rate) are in `appsettings.json`.
+- **Other secrets** go in user secrets the same way: `Apify:Token` (the real X collector) and `OpenRouter:ApiKey` (labelling, narrative names, the brief; `Groq:ApiKey` only if `Llm:Provider` is switched back to Groq). Non-secret settings (the `Llm` service, models and prices, labelling batch sizes, review threshold, embedding model folder, narrative settings, exchange rate) are in `appsettings.json`.
 - **Embedding model (one-time download, not a secret):** put `model.onnx` (470 MB) and `sentencepiece.bpe.model` from the `onnx` folder of [intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small/tree/main/onnx) into `~/.pakpulse/models/multilingual-e5-small/` (on Windows `C:\Users\<you>\.pakpulse\...`). The embed step says so if they are missing.
 - **If `/health/db` fails with `tenant/user ... not found`,** the Supabase project has probably paused itself. Free projects pause after 7 days without use. Open the project in the Supabase dashboard and click **Restore**, wait until it is running, then try again.

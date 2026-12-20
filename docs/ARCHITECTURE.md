@@ -33,7 +33,7 @@ flowchart TB
     COL --> DB
     NLP --> DB
     COL --> SRC[Scraping service<br/>Apify lance_api for X]
-    NLP --> LLM[LLM API, Groq<br/>labels, narrative names, briefs]
+    NLP --> LLM[LLM API, OpenRouter<br/>labels, narrative names, briefs]
     NLP --> EMB[Embedding model<br/>local, open source]
 ```
 
@@ -46,7 +46,7 @@ flowchart TB
 | **Collector jobs** | Inside the .NET backend: "Collect now" queues a full run that a background worker (`PipelineWorker`) runs one topic at a time. Hangfire is the plan for scheduled collection later | Call the scraping service, save raw results, and normalise every platform into one common post format. | One `ISourceCollector` per source. |
 | **Database** | PostgreSQL + pgvector, hosted on Supabase for the prototype ([D-020](DECISIONS.md#d-020-host-the-prototype-database-on-supabase)) | Topics, raw posts, cleaned posts, labels, embeddings, narratives and briefs. | The single store ([D-011](DECISIONS.md#d-011-single-postgresql-database-with-pgvector)). Details: [Database](DATABASE.md). |
 | **NLP steps** | Inside the .NET backend ([D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model); the Python service of [D-010](DECISIONS.md#d-010-add-a-python-nlp-service) is not used for the prototype) | Clean text and detect language. Send posts to the LLM in batches for mood, stance and sarcasm. Compute embeddings with a local open-source model, group posts into narratives with k-means, and draft the daily brief. | Part of the backend. |
-| **LLM API** | External: Groq, free plan ([D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)) | Labelling (`gpt-oss-20b`) and brief writing (`gpt-oss-120b`). | [D-012](DECISIONS.md#d-012-two-tier-llm-via-api) |
+| **LLM API** | External: OpenRouter, paid per token ([D-029](DECISIONS.md#d-029-label-with-gpt-6-luna-through-openrouter)) | Labelling, narrative names and the brief, all with `openai/gpt-6-luna`. | [D-012](DECISIONS.md#d-012-two-tier-llm-via-api) |
 | **Scraping services** | External: Apify, the `lance_api/x-tweet-scraper-api` actor for X ([D-027](DECISIONS.md#d-027-collect-x-posts-with-the-lance_api-apify-actor)) | Source data. | [D-001](DECISIONS.md#d-001-do-not-build-our-own-scrapers) to [D-004](DECISIONS.md#d-004-do-not-use-the-official-x-api-for-now) |
 
 > The NLP work was first planned as a separate Python service (D-010). For the prototype it all runs in the .NET backend ([D-026](DECISIONS.md#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model)).
@@ -81,7 +81,7 @@ These are conceptual layers in one PostgreSQL + pgvector database:
 ## NLP and AI layer
 
 1. **Language detection:** English, Urdu (Urdu script) or Roman Urdu, including mixed text, by simple rules in the cleaning step ([D-024](DECISIONS.md#d-024-cleaning-rules-and-language-tagging-in-the-backend)).
-2. **Per-post labels** (cheap LLM: Groq `gpt-oss-20b`, ~20 posts per request, strict JSON; [D-025](DECISIONS.md#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)):
+2. **Per-post labels** (cheap LLM: `openai/gpt-6-luna` through OpenRouter, ~20 posts per request, strict JSON; [D-029](DECISIONS.md#d-029-label-with-gpt-6-luna-through-openrouter)):
    - **Mood:** sentiment and emotion.
    - **Stance toward the topic:** supportive, critical or neutral.
    - **Sarcasm likelihood.**

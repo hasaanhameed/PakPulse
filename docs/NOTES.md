@@ -46,7 +46,9 @@
 - **A stuck run keeps running on Apify** if the backend stops. Abort it in the Apify console (or via the API) so it stops charging.
 - Apify usage so far: ≈ $0.22 of the free $5/month (tests, failed xquik runs, real collection). Our spend table records ≈ $0.09 of it, because test runs made from scripts outside the app weren't recorded.
 
-## AI labelling (Groq)
+## AI labelling
+
+- **Now GPT-6 Luna through OpenRouter** ([D-029](DECISIONS.md#d-029-label-with-gpt-6-luna-through-openrouter), 2026-12-20). The notes below about free-plan limits and `json_validate_failed` are from the Groq days. OpenRouter is paid per token, has no daily allowance, and answers HTTP 402 when the credit runs out; it can also answer 200 with an error instead of a reply, which `LlmClient` retries.
 
 - **Free plan limits (per model):** 100 requests a day, 8,000 tokens a minute, 200,000 tokens a day. A post costs ~140 tokens, so **about 1,400 posts a day**. When the daily allowance runs out, the label step stops with a clear message; unlabelled posts are picked up by the next run (nothing is labelled twice).
 - **Prompt lesson (label-v1 → v2):** the model read "sarcasm confidence" as "how sarcastic", so 75 of 100 posts went to review. Saying "confidence = how sure you are that your answer is right" fixed it (1 in 100).
@@ -109,7 +111,7 @@ The same 330 posts, the same prompt (`label-v2`), schema and batches of 20, thro
 
 - **The "Collect now" queue lives in memory.** Restarting the backend loses queued and running runs. On startup, steps left "running" are marked failed ("the backend restarted"), so they don't look stuck. Re-queue after a restart.
 - **Fill in and process:** `POST /topics/{id}/pipeline?collect=false` doesn't collect new posts; it fills in posts that came without text, then cleans, labels, groups and writes the brief. Use it to repair or re-process a topic.
-- **Cancel run** stops a run after the call in progress (a long Groq or Apify call can take a minute). Posts already saved are kept; during collection the Apify run is aborted, since it would otherwise keep running and charging.
+- **Cancel run** stops a run after the call in progress (a long AI or Apify call can take a minute). Posts already saved are kept; during collection the Apify run is aborted, since it would otherwise keep running and charging.
 - **Resume** (under a failed or unstarted step on the timeline) runs the pipeline again from that step, without collecting: `POST /topics/{id}/pipeline/resume?from=brief`. Every step works on what is already saved (new posts, unlabelled posts, posts without embeddings), so it picks up where the run stopped. On a failed collection the button says **Try again** and collects afresh.
 - **Every step records itself in `pipeline_runs`,** including why it couldn't run. The dashboard's timeline is built from these.
 - **Database-first:** schema changes are new SQL scripts in `app/database/migrations/` run in Supabase, then the C# models ([D-021](DECISIONS.md#d-021-database-first-sql-scripts-are-the-master-copy)). Script 004 (`keyword_hits`) was the latest.

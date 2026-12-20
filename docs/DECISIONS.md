@@ -45,6 +45,7 @@
 | [D-026](#d-026-narratives-in-the-backend-with-a-local-open-source-embedding-model) | Narratives in the backend with a local open-source embedding model | Accepted |
 | [D-027](#d-027-collect-x-posts-with-the-lance_api-apify-actor) | Collect X posts with the lance_api Apify actor | Accepted |
 | [D-028](#d-028-x-only-no-instagram-or-threads) | X only: no Instagram or Threads | Accepted |
+| [D-029](#d-029-label-with-gpt-6-luna-through-openrouter) | Label with GPT-6 Luna through OpenRouter | Accepted |
 
 ---
 
@@ -251,7 +252,7 @@
 
 ### D-025 Label posts with Groq (gpt-oss-20b) from the backend
 
-- **Date:** 2026-12-19 · **Status:** Accepted (Hasaan supplied a Groq API key)
+- **Date:** 2026-12-19 · **Status:** Superseded by [D-029](#d-029-label-with-gpt-6-luna-through-openrouter) (2026-12-20): the app now uses GPT-6 Luna through OpenRouter.
 - **Context:** [D-012](#d-012-two-tier-llm-via-api) left the LLM provider open (open question 3). Hasaan has a Groq key on Groq's free plan (100 requests and 200,000 tokens a day, 8,000 tokens a minute).
 - **Decision:** Label posts with `openai/gpt-oss-20b` on Groq, called from the .NET backend through an `ILlmClient` interface (`GroqClient`), with a strict JSON schema, `reasoning_effort: low`, at most 20 posts and about 1,500 tokens of post text per request, packed with First Fit Decreasing. Prompt `label-v2`. The brief will use the stronger `openai/gpt-oss-120b` (not built yet).
 - **Consequences:** No cost on the free plan; list prices are $0.17 / $0.36 per million input / output tokens, so 455 posts would cost about $0.02. On the mock data: stance 97% correct, 54 of 56 sarcastic posts caught. The free plan's daily limits cap one day at roughly 2,000 posts, which is enough for the prototype. Groq's strict mode can still reject an answer that breaks the schema; the client asks again. Labelling runs in .NET, which is the ".NET-only" side of [D-010](#d-010-add-a-python-nlp-service) for this step; D-010 stays Proposed for embeddings and narratives. Changing provider is one new `ILlmClient` class.
@@ -289,6 +290,15 @@
 - **Consequences:** A simpler dashboard and no Threads app review or Instagram cost. The database still lists `instagram` and `threads` as allowed platform values (changing that needs a migration script); they are unused. Adding a platform later means a new `ISourceCollector` ([D-015](#d-015-common-interface-for-every-data-source)) and bringing the dashboard's platform parts back.
 - **Alternatives considered:** keeping Instagram and Threads as "planned" (they cost money or app review and weren't going to be built for the prototype).
 - **See also:** [Architecture → Data sources](ARCHITECTURE.md#data-sources) · [Progress](PROGRESS.md)
+
+### D-029 Label with GPT-6 Luna through OpenRouter
+
+- **Date:** 2026-12-20 · **Status:** Accepted (Hasaan)
+- **Context:** `gpt-oss-20b` on Groq ([D-025](#d-025-label-posts-with-groq-gpt-oss-20b-from-the-backend)) got stance right on only 72% of the 330-post answer key (Roman Urdu 64%). Three models tested through OpenRouter all did far better (open question 18; [Notes → Model comparison](NOTES.md#model-comparison-2026-12-20)).
+- **Decision:** Every AI call (labelling, narrative names, the brief) uses `openai/gpt-6-luna` through OpenRouter's OpenAI-compatible API, with the same strict JSON schema and `reasoning_effort: low`. `GroqClient` became `LlmClient`, which works with any OpenAI-compatible service; the `Llm` settings section picks the service, address, models and prices, and the key comes from user secrets as `{Provider}:ApiKey` (`OpenRouter:ApiKey`).
+- **Consequences:** Stance 86% (Roman Urdu 92%) on the answer key. It costs money: $0.10 / $0.50 per million input / output tokens, about $0.017 for 330 posts, so ~6,000 posts cost about $0.30; the OpenRouter key has a $2 spending limit. No free daily allowance to wait for, so a round no longer stops at ~1,400 posts a day. When the credit runs out, OpenRouter answers HTTP 402 and the step stops with a plain message. Posts labelled earlier keep their `gpt-oss-20b` labels (each label records its model); relabelling them is a separate choice. Going back to Groq is a settings change (`Llm:Provider`, `Llm:BaseUrl`, the models).
+- **Alternatives considered:** DeepSeek V4.1 Flash (most accurate, 91%, but ~5× dearer and 3× slower); Claude Haiku 5.5 (85%, fewest sarcasm false alarms, ~2× dearer); staying on Groq's free plan (72%).
+- **See also:** [Notes → Model comparison](NOTES.md#model-comparison-2026-12-20) · [Setup](SETUP.md) · [Progress](PROGRESS.md)
 
 ---
 
