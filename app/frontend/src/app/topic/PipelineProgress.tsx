@@ -34,6 +34,7 @@ function explain(error: string | null): string {
   if (error.includes("too few")) return "Not enough posts yet to find storylines. Collect another round.";
   if (error.includes("No narratives yet")) return "No storylines yet, so there's nothing to brief on. Collect more posts first.";
   if (error.includes("backend restarted")) return "Stopped because the backend restarted. Collect again to finish.";
+  if (error.includes("Cancelled")) return "Cancelled from the dashboard. Posts saved before this step are kept.";
   return error.length > 160 ? `${error.slice(0, 160)}…` : error;
 }
 
@@ -46,6 +47,8 @@ export function PipelineProgress({ pipeline }: { pipeline: NonNullable<Topic["pi
   const router = useRouter();
   const [now, setNow] = useState(() => Date.now());
   const active = pipeline.state !== "idle";
+  // "cancelling": asked to stop, still finishing its current call; shown like a running one.
+  const running = pipeline.state === "running" || pipeline.state === "cancelling";
 
   // While a run is going, reload the page's data every 5 seconds so the steps move on their own.
   useEffect(() => {
@@ -61,7 +64,7 @@ export function PipelineProgress({ pipeline }: { pipeline: NonNullable<Topic["pi
   const runs =
     pipeline.state === "queued"
       ? []
-      : pipeline.state === "running" && pipeline.since
+      : running && pipeline.since
         ? latestPipeline(pipeline.runs.filter((r) => Date.parse(r.startedAt) >= Date.parse(pipeline.since!) - 1000))
         : latestPipeline(pipeline.runs);
   if (!active && runs.length === 0) return null;   // never collected
@@ -75,7 +78,7 @@ export function PipelineProgress({ pipeline }: { pipeline: NonNullable<Topic["pi
     return "waiting";
   });
   // Between two steps nothing is "running" for a moment: show the next one as current.
-  if (pipeline.state === "running" && !states.includes("current") && !states.includes("failed")) {
+  if (running && !states.includes("current") && !states.includes("failed")) {
     const next = states.indexOf("waiting");
     if (next !== -1) states[next] = "current";
   }
@@ -95,16 +98,20 @@ export function PipelineProgress({ pipeline }: { pipeline: NonNullable<Topic["pi
   const finished = !active && failed === -1 && done === STEPS.length;
   const startedAt = pipeline.since ?? runs.at(-1)?.startedAt ?? null;
 
+  const failedError = failed === -1 ? "" : (runs.find((r) => STEPS[failed].stages.includes(r.stage) && r.status === "failed")?.error ?? "");
+  const cancelled = failedError.includes("Cancelled");
   const heading =
     pipeline.state === "queued"
       ? "Waiting to start"
-      : pipeline.state === "running"
-        ? `Step ${Math.min(done + 1, STEPS.length)} of ${STEPS.length}: ${STEPS[Math.min(done, STEPS.length - 1)].title}`
-        : failed !== -1
-          ? `Stopped at: ${STEPS[failed].title}`
-          : finished
-            ? "Last collection finished"
-            : "Last collection did not finish";
+      : pipeline.state === "cancelling"
+        ? "Cancelling: stopping after the current call"
+        : pipeline.state === "running"
+          ? `Step ${Math.min(done + 1, STEPS.length)} of ${STEPS.length}: ${STEPS[Math.min(done, STEPS.length - 1)].title}`
+          : failed !== -1
+            ? `${cancelled ? "Cancelled at" : "Stopped at"}: ${STEPS[failed].title}`
+            : finished
+              ? "Last collection finished"
+              : "Last collection did not finish";
 
   return (
     <div className={styles.progress} role="status" aria-live="polite">
@@ -126,7 +133,7 @@ export function PipelineProgress({ pipeline }: { pipeline: NonNullable<Topic["pi
         aria-valuenow={Math.round(share * 100)}
         data-failed={failed !== -1 || undefined}
       >
-        <span style={{ width: `${Math.round(share * 100)}%` }} data-active={pipeline.state === "running" || undefined} />
+        <span style={{ width: `${Math.round(share * 100)}%` }} data-active={running || undefined} />
       </div>
 
       {pipeline.state === "queued" && (

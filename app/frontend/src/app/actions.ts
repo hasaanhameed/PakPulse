@@ -71,6 +71,11 @@ export async function startCollection(topicId: string, maxPosts: number): Promis
   return send("POST", `/topics/${encodeURIComponent(topicId)}/pipeline?maxPosts=${maxPosts}`);
 }
 
+/** Stops a topic's run: drops it if it is still queued, otherwise stops it after the call in progress. */
+export async function cancelCollection(topicId: string): Promise<ActionResult> {
+  return send("POST", `/topics/${encodeURIComponent(topicId)}/pipeline/cancel`);
+}
+
 export async function saveReview(
   postId: string,
   review: { stance: Stance; sentiment: Sentiment; emotion: Emotion; sarcasm: boolean; corrected: boolean },

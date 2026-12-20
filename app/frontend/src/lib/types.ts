@@ -68,7 +68,7 @@ export interface Topic {
   accounts: KeyAccount[];
   snapshots: Snapshot[];
   /** "Collect now" status: running, queued behind another topic, or idle; when it started; the latest steps, newest first. */
-  pipeline?: { running: boolean; state: "running" | "queued" | "idle"; since: string | null; runs: PipelineRun[] };
+  pipeline?: { running: boolean; state: "running" | "cancelling" | "queued" | "idle"; since: string | null; runs: PipelineRun[] };
   /** For the posts slider: the default round size, and the most posts one search (a keyword or an account) returns. */
   collection: { defaultPosts: number; postsPerSearch: number };
 }
