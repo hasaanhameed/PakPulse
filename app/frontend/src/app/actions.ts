@@ -63,9 +63,12 @@ export async function createTopic(topic: TopicInput): Promise<ActionResult> {
   return saved.ok ? saved : { ok: false, message: `The topic was created, but its keywords were not saved: ${saved.message}` };
 }
 
-/** Starts a full pipeline run in the background: collect, clean, label, group into narratives, write the brief. */
-export async function startCollection(topicId: string): Promise<ActionResult> {
-  return send("POST", `/topics/${encodeURIComponent(topicId)}/pipeline`);
+/**
+ * Starts a full pipeline run in the background: collect up to maxPosts posts (100 to 1000), clean, label,
+ * group into narratives, write the brief.
+ */
+export async function startCollection(topicId: string, maxPosts: number): Promise<ActionResult> {
+  return send("POST", `/topics/${encodeURIComponent(topicId)}/pipeline?maxPosts=${maxPosts}`);
 }
 
 export async function saveReview(

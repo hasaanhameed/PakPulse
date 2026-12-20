@@ -82,6 +82,13 @@ type SaveState = "clean" | "unsaved" | "saving" | "saved" | "failed";
 
 const NO_KEYWORDS: Record<KeywordLanguage, string[]> = { en: [], ur: [], roman_ur: [] };
 
+// The posts slider: 100 to 1000 in steps of 50.
+const MIN_POSTS = 100;
+const MAX_POSTS = 1000;
+const POSTS_STEP = 50;
+const toSliderValue = (n: number) =>
+  Math.min(MAX_POSTS, Math.max(MIN_POSTS, Math.round(n / POSTS_STEP) * POSTS_STEP));
+
 export function TopicForm({ topic }: { topic: Topic }) {
   // "new": the form is cleared and saving creates a separate topic; the selected topic is left as it is.
   const [isNew, setIsNew] = useState(false);
@@ -93,14 +100,18 @@ export function TopicForm({ topic }: { topic: Topic }) {
   const [save, setSave] = useState<SaveState>("clean");
   const [collect, setCollect] = useState<CollectState>("idle");
   const [error, setError] = useState<string | undefined>();
+  const [postsWanted, setPostsWanted] = useState(toSliderValue(topic.collection.defaultPosts));
   const running = (topic.pipeline?.state ?? "idle") !== "idle";
+  // One round asks X once per saved keyword and account, and each search returns at most postsPerSearch posts.
+  const searches = KEYWORD_LANGUAGES.reduce((a, l) => a + topic.keywords[l].length, 0) + topic.accounts.length;
+  const roundCeiling = searches * topic.collection.postsPerSearch;
 
   const keywordCount = KEYWORD_LANGUAGES.reduce((a, l) => a + keywords[l].length, 0);
   const touch = () => setSave("unsaved");
 
   const runCollection = async () => {
     setCollect("starting");
-    const result = await startCollection(topic.id);
+    const result = await startCollection(topic.id, postsWanted);
     setError(result.message);
     setCollect(result.ok ? "idle" : "failed");
   };
@@ -346,6 +357,33 @@ export function TopicForm({ topic }: { topic: Topic }) {
 
             {topic.pipeline && <PipelineProgress pipeline={topic.pipeline} />}
 
+            <div className={styles.postsSlider}>
+              <label htmlFor="posts-wanted" className={styles.sliderLabel}>
+                <span className="field-label">Posts to fetch</span>
+                <span className="tabular">{formatNumber(postsWanted)}</span>
+              </label>
+              <input
+                id="posts-wanted"
+                type="range"
+                className={styles.slider}
+                min={MIN_POSTS}
+                max={MAX_POSTS}
+                step={POSTS_STEP}
+                value={postsWanted}
+                onChange={(e) => setPostsWanted(Number(e.target.value))}
+                disabled={running || collect !== "idle"}
+              />
+              <div className={`${styles.sliderEnds} tabular`} aria-hidden="true">
+                <span>{MIN_POSTS}</span>
+                <span>{formatNumber(MAX_POSTS)}</span>
+              </div>
+              <p className="section-note">
+                {postsWanted > roundCeiling
+                  ? `With ${searches} saved keywords and accounts, one round brings at most about ${formatNumber(roundCeiling)} posts (${topic.collection.postsPerSearch} per search). Add keywords, or run more rounds, to get more.`
+                  : `Up to ${formatNumber(postsWanted)} posts this round. Fewer come back if X has fewer recent posts.`}
+              </p>
+            </div>
+
             {collect === "idle" && (
               <button type="button" className="btn" onClick={() => setCollect("confirm")} disabled={running}>
                 {topic.pipeline?.state === "queued" ? "Waiting to start…" : running ? "Collection running…" : "Collect now"}
@@ -354,8 +392,8 @@ export function TopicForm({ topic }: { topic: Topic }) {
             {collect === "confirm" && (
               <div className={styles.confirm}>
                 <p>
-                  <strong>Run a new collection round?</strong> It uses paid data and AI credits. Demos should
-                  reuse the saved rounds instead.
+                  <strong>Collect up to {formatNumber(Math.min(postsWanted, roundCeiling))} posts?</strong> It uses paid data
+                  and AI credits. Demos should reuse the saved rounds instead.
                 </p>
                 <div className={styles.confirmActions}>
                   <button type="button" className="btn btn-primary" onClick={runCollection}>
