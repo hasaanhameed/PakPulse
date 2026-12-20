@@ -11,7 +11,7 @@ export default function Error({ reset }: { error: Error & { digest?: string }; r
         <circle cx="8" cy="12" r="0.9" fill="currentColor" />
       </svg>
       <h1 className={styles.title}>This screen could not load its data</h1>
-      <p className="muted">Data already collected is safe. Try again, and if it keeps failing, check the backend.</p>
+      <p className="muted">Data already collected is safe. PakPulse may not be responding right now: try again in a moment.</p>
       <button type="button" className="btn" onClick={reset}>
         Try again
       </button>

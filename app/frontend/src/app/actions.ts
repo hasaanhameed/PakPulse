@@ -8,10 +8,27 @@ import type { Emotion, KeyAccount, KeywordLanguage, Sentiment, Stance } from "@/
 
 // Server Actions: functions that run on the Next.js server but can be called from client components
 // (the topic form and the review queue). They call the backend, then refresh() reloads the current page's data.
+// Their messages are shown on screen, so they use plain words (see problem()).
 
 export interface ActionResult {
   ok: boolean;
   message?: string;
+}
+
+const OFFLINE = "PakPulse isn't responding right now. Please try again in a moment.";
+
+/**
+ * Plain words for a failed request: people using the dashboard never see status codes or stack traces. The details
+ * go to the Next.js server log (the terminal running `npm run dev`). The API's own short messages for 400 (a check
+ * failed, e.g. "The topic needs a name.") and 409 (e.g. "already running") are written for people, so they are shown.
+ */
+async function problem(res: Response, path: string): Promise<string> {
+  const text = (await res.text()).replace(/^"|"$/g, "").trim();
+  console.error(`PakPulse API answered ${res.status} for ${path}: ${text.slice(0, 500) || "(no message)"}`);
+  const readable = text.length > 0 && text.length <= 200 && !/^[<{[]/.test(text) && !text.includes("Exception");
+  if ((res.status === 400 || res.status === 409) && readable) return text;
+  if (res.status === 404) return "This isn't available any more. Reload the page and try again.";
+  return "Something went wrong. Please try again in a moment.";
 }
 
 async function send(method: "PUT" | "POST", path: string, body?: unknown): Promise<ActionResult> {
@@ -21,11 +38,12 @@ async function send(method: "PUT" | "POST", path: string, body?: unknown): Promi
       headers: { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    if (!res.ok) return { ok: false, message: (await res.text()).replace(/^"|"$/g, "") || `The backend answered ${res.status}.` };
+    if (!res.ok) return { ok: false, message: await problem(res, path) };
     refresh();
     return { ok: true };
-  } catch {
-    return { ok: false, message: `Can't reach the backend at ${API_URL}. Is it running?` };
+  } catch (e) {
+    console.error(`Can't reach the PakPulse API at ${API_URL}${path}. Is it running?`, e);
+    return { ok: false, message: OFFLINE };
   }
 }
 
@@ -53,10 +71,11 @@ export async function createTopic(topic: TopicInput): Promise<ActionResult> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: topic.name, description: topic.description, keywords: [] }),
     });
-    if (!res.ok) return { ok: false, message: (await res.text()).replace(/^"|"$/g, "") || `The backend answered ${res.status}.` };
+    if (!res.ok) return { ok: false, message: await problem(res, "/topics") };
     id = (await res.json()).id;
-  } catch {
-    return { ok: false, message: `Can't reach the backend at ${API_URL}. Is it running?` };
+  } catch (e) {
+    console.error(`Can't reach the PakPulse API at ${API_URL}/topics. Is it running?`, e);
+    return { ok: false, message: OFFLINE };
   }
   const saved = await send("PUT", `/topics/${id}`, topic);
   await selectTopic(String(id));

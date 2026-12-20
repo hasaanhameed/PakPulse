@@ -36,18 +36,28 @@ function latestPipeline(runs: PipelineRun[]): PipelineRun[] {
   });
 }
 
-/** Plain-words reason for a failed step. */
+/**
+ * Plain-words reason for a failed step. The step's technical error stays in pipeline_runs and the backend log;
+ * an unknown one is not shown, only a general reason.
+ */
 function explain(error: string | null): string {
-  if (!error) return "The step stopped without a reason.";
+  if (!error) return "The step stopped without a reason. Resume to try again.";
   if (error.includes("returned no tweets") || error.includes("busy"))
     return "X didn't return any posts: the collection service was busy. Try again later; failed tries cost about half a cent.";
   if (error.includes("rate limit"))
     return "The AI's free daily allowance ran out. Posts not labelled yet are picked up by the next run.";
   if (error.includes("too few")) return "Not enough posts yet to find storylines. Collect another round.";
   if (error.includes("No narratives yet")) return "No storylines yet, so there's nothing to brief on. Collect more posts first.";
-  if (error.includes("backend restarted")) return "Stopped because the backend restarted. Resume to finish.";
+  if (error.includes("backend restarted")) return "Stopped because PakPulse restarted. Resume to finish.";
   if (error.includes("Cancelled")) return "Cancelled from the dashboard. Posts saved before this step are kept.";
-  return error.length > 160 ? `${error.slice(0, 160)}…` : error;
+  if (error.includes("no keywords or key accounts")) return "This topic has no keywords or accounts yet. Add some and save first.";
+  if (error.includes("took longer than") || error.includes("ended with status"))
+    return "The collection service didn't finish. Try again later; it is usually a passing problem on its side.";
+  if (error.includes("is missing") || error.includes("model not found"))
+    return "PakPulse isn't fully set up on this computer yet (a key or model file is missing). See the setup guide.";
+  if (error.includes("returned") || error.includes("timed out") || error.includes("Timeout"))
+    return "An outside service didn't answer properly. Resume to try again.";
+  return "Something went wrong in this step. Resume to try again.";
 }
 
 function minutesAgo(iso: string, now: number): string {
