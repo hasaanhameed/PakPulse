@@ -77,7 +77,7 @@ function KeywordColumn({
   );
 }
 
-type CollectState = "idle" | "confirm" | "starting" | "failed";
+type CollectState = "idle" | "starting" | "failed";
 type SaveState = "clean" | "unsaved" | "saving" | "saved" | "failed";
 
 const NO_KEYWORDS: Record<KeywordLanguage, string[]> = { en: [], ur: [], roman_ur: [] };
@@ -122,10 +122,9 @@ function TopicForm({
   const pipelineState = topic.pipeline?.state ?? "idle";
   const running = pipelineState !== "idle";
   // One round asks X once per keyword and account, and each search returns at most postsPerSearch posts.
-  // The slider counts the form's keywords (as typed); "Collect now" uses the saved ones.
+  // The slider's hint counts the form's keywords as typed; "Collect now" uses the saved ones.
   const perSearch = topic.collection.postsPerSearch;
   const formSearches = KEYWORD_LANGUAGES.reduce((a, l) => a + keywords[l].length, 0) + accounts.length;
-  const savedSearches = KEYWORD_LANGUAGES.reduce((a, l) => a + topic.keywords[l].length, 0) + topic.accounts.length;
 
   const keywordCount = KEYWORD_LANGUAGES.reduce((a, l) => a + keywords[l].length, 0);
   const touch = () => setSave("unsaved");
@@ -175,6 +174,38 @@ function TopicForm({
     setNewAccount({ ...newAccount, handle: "" });
     touch();
   };
+
+  // Posts to fetch: shown on a new topic too, so the number can be chosen before the topic exists.
+  const postsSlider = (
+    <div className={styles.postsSlider}>
+      <label htmlFor="posts-wanted" className={styles.sliderLabel}>
+        <span className="field-label">Posts to fetch</span>
+        <span className="tabular">{formatNumber(postsWanted)}</span>
+      </label>
+      <input
+        id="posts-wanted"
+        type="range"
+        className={styles.slider}
+        min={MIN_POSTS}
+        max={MAX_POSTS}
+        step={POSTS_STEP}
+        value={postsWanted}
+        onChange={(e) => onPostsWanted(Number(e.target.value))}
+        disabled={running}
+      />
+      <div className={`${styles.sliderEnds} tabular`} aria-hidden="true">
+        <span>{MIN_POSTS}</span>
+        <span>{formatNumber(MAX_POSTS)}</span>
+      </div>
+      <p className="section-note">
+        {formSearches === 0
+          ? `Add keywords: each keyword or account brings up to ${perSearch} posts a round.`
+          : postsWanted > formSearches * perSearch
+            ? `With ${formSearches} keywords and accounts, one round brings at most about ${formatNumber(formSearches * perSearch)} posts (${perSearch} per search). Add keywords, or run more rounds, to get more.`
+            : `Each round fetches up to ${formatNumber(postsWanted)} posts. Fewer come back if X has fewer recent posts.`}
+      </p>
+    </div>
+  );
 
   return (
     <div className={styles.layout}>
@@ -343,38 +374,6 @@ function TopicForm({
           </div>
         </section>
 
-        <section className={`panel ${styles.section}`} aria-labelledby="posts-title">
-          <div className={styles.postsSlider}>
-            <div className={styles.sliderLabel}>
-              <h2 id="posts-title" className="section-title">
-                <label htmlFor="posts-wanted">Posts to fetch</label>
-              </h2>
-              <span className="tabular">{formatNumber(postsWanted)}</span>
-            </div>
-            <input
-              id="posts-wanted"
-              type="range"
-              className={styles.slider}
-              min={MIN_POSTS}
-              max={MAX_POSTS}
-              step={POSTS_STEP}
-              value={postsWanted}
-              onChange={(e) => onPostsWanted(Number(e.target.value))}
-            />
-            <div className={`${styles.sliderEnds} tabular`} aria-hidden="true">
-              <span>{MIN_POSTS}</span>
-              <span>{formatNumber(MAX_POSTS)}</span>
-            </div>
-            <p className="section-note">
-              {formSearches === 0
-                ? `Add keywords: each keyword or account brings up to ${perSearch} posts a round.`
-                : postsWanted > formSearches * perSearch
-                  ? `With ${formSearches} keywords and accounts, one round brings at most about ${formatNumber(formSearches * perSearch)} posts (${perSearch} per search). Add keywords, or run more rounds, to get more.`
-                  : `Each "Collect now" round fetches up to ${formatNumber(postsWanted)} posts. Fewer come back if X has fewer recent posts.`}
-            </p>
-          </div>
-        </section>
-
         <div className={styles.saveBar}>
           <button type="submit" className="btn btn-primary" disabled={save === "saving"}>
             {save === "saving" ? "Saving…" : isNew ? "Create topic" : "Save topic"}
@@ -397,9 +396,13 @@ function TopicForm({
         <h2 id="collection-title" className="section-title">
           Collection
         </h2>
-        {isNew ? (
-          <p className="section-note">Create the topic first, then collect its posts here.</p>
-        ) : (
+        {isNew && (
+          <>
+            <p className="section-note">Create the topic first, then collect its posts here.</p>
+            {postsSlider}
+          </>
+        )}
+        {!isNew && (
           <>
             <p className="section-note">
               The prototype collects in a few rounds, then reuses the saved data for every demo.
@@ -420,8 +423,10 @@ function TopicForm({
 
             {topic.pipeline && <PipelineProgress pipeline={topic.pipeline} />}
 
+            {postsSlider}
+
             {collect === "idle" && (
-              <button type="button" className="btn" onClick={() => setCollect("confirm")} disabled={running}>
+              <button type="button" className="btn btn-primary" onClick={runCollection} disabled={running}>
                 {pipelineState === "queued" ? "Waiting to start…" : running ? "Collection running…" : "Collect now"}
               </button>
             )}
@@ -438,22 +443,6 @@ function TopicForm({
                     ? "Remove from queue"
                     : "Cancel run"}
               </button>
-            )}
-            {collect === "confirm" && (
-              <div className={styles.confirm}>
-                <p>
-                  <strong>Collect up to {formatNumber(Math.min(postsWanted, savedSearches * perSearch))} posts?</strong> It uses paid data
-                  and AI credits. Demos should reuse the saved rounds instead.
-                </p>
-                <div className={styles.confirmActions}>
-                  <button type="button" className="btn btn-primary" onClick={runCollection}>
-                    Yes, collect
-                  </button>
-                  <button type="button" className="btn btn-quiet" onClick={() => setCollect("idle")}>
-                    Cancel
-                  </button>
-                </div>
-              </div>
             )}
             {collect === "starting" && <p className="section-note" role="status">Starting…</p>}
             {collect === "failed" && (

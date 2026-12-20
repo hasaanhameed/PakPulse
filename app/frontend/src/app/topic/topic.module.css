@@ -215,16 +215,6 @@
   font-weight: 600;
 }
 
-.confirm {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--forest);
-  border-radius: var(--radius);
-  font-size: 13px;
-}
-
 /* Posts to fetch: a native range input, tinted to the brand. */
 .postsSlider {
   display: flex;
@@ -249,11 +239,6 @@
   justify-content: space-between;
   font-size: 0.75rem;
   color: var(--sage);
-}
-
-.confirmActions {
-  display: flex;
-  gap: 8px;
 }
 
 /* System error: Chilli, always with an icon and text. */
