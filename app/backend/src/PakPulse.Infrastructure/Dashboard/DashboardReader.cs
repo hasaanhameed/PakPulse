@@ -23,8 +23,11 @@ public sealed record SnapshotView(string Id, string Label, DateTime? CollectedAt
     Dictionary<string, int> ByStance);
 public sealed record AccountView(string Platform, string Handle, string Category);
 public sealed record PipelineRunView(string Stage, string Status, DateTime StartedAt, DateTime? FinishedAt, int? ItemsIn, int? ItemsOut, string? Error);
-/// <summary>State: "running", "queued" (waiting behind another topic) or "idle". Since: when the running pipeline started.</summary>
-public sealed record PipelineView(bool Running, string State, DateTime? Since, List<PipelineRunView> Runs);
+/// <summary>
+/// State: "running", "cancelling", "queued" (waiting behind another topic) or "idle". Since: when the running pipeline
+/// started. From: the stage a running or queued run starts at ("collect", or a later one when resumed).
+/// </summary>
+public sealed record PipelineView(bool Running, string State, DateTime? Since, string From, List<PipelineRunView> Runs);
 public sealed record TopicView(string Id, string Name, string Description, Dictionary<string, List<string>> Keywords,
     List<AccountView> Accounts, List<SnapshotView> Snapshots, PipelineView Pipeline, CollectionLimitsView Collection);
 /// <summary>For the dashboard's post slider: the default round size, and the most posts one search (a keyword or an account) returns.</summary>
@@ -72,7 +75,7 @@ public class DashboardReader(PakPulseDbContext db, IOptions<LabellingOptions> la
                         && !db.PipelineRuns.Any(p => p.CollectionRoundId == r.Id && p.IsTestRun))
             .OrderBy(r => r.RoundNumber).ToListAsync(cancellationToken);
         var roundIds = rounds.Select(r => r.Id).ToList();
-        var runs = await db.PipelineRuns.Where(r => r.TopicId == topic.Id).OrderByDescending(r => r.Id).Take(8).ToListAsync(cancellationToken);
+        var runs = await db.PipelineRuns.Where(r => r.TopicId == topic.Id).OrderByDescending(r => r.Id).Take(20).ToListAsync(cancellationToken);
         var state = pipeline.StateOf(topic.Id);
 
         var rows = await db.Posts
@@ -131,7 +134,7 @@ public class DashboardReader(PakPulseDbContext db, IOptions<LabellingOptions> la
                 lang => topic.Keywords.Where(k => k.Language == lang).Select(k => k.Keyword).ToList()),
             topic.Accounts.Select(a => new AccountView(Snake(a.Platform), "@" + a.Handle, Snake(a.Category ?? AccountCategory.Commentator))).ToList(),
             snapshots,
-            new PipelineView(pipeline.IsBusy(topic.Id), state.State, state.Since, runs.Select(r => new PipelineRunView(Snake(r.Stage), Snake(r.Status), r.StartedAt, r.FinishedAt, r.ItemsIn, r.ItemsOut, r.Error)).ToList()),
+            new PipelineView(pipeline.IsBusy(topic.Id), state.State, state.Since, Snake(state.From), runs.Select(r => new PipelineRunView(Snake(r.Stage), Snake(r.Status), r.StartedAt, r.FinishedAt, r.ItemsIn, r.ItemsOut, r.Error)).ToList()),
             new CollectionLimitsView(int.TryParse(config["Collection:MaxPostsPerRound"], out var d) ? d : 150, apify.Value.MaxResultsPerQuery));
 
         // Overview figures

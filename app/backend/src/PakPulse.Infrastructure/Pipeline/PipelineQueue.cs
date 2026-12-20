@@ -1,9 +1,13 @@
 using System.Threading.Channels;
+using PakPulse.Core.Enums;
 
 namespace PakPulse.Infrastructure.Pipeline;
 
-/// <summary>One queued run. MaxPosts null means Collection:MaxPostsPerRound from configuration.</summary>
-public sealed record PipelineJob(long TopicId, bool CollectNew, int? MaxPosts)
+/// <summary>
+/// One queued run. MaxPosts null means Collection:MaxPostsPerRound from configuration. From: the step it starts at;
+/// a resumed run (the dashboard's "Resume") starts after Collect and skips the steps before it.
+/// </summary>
+public sealed record PipelineJob(long TopicId, bool CollectNew, int? MaxPosts, PipelineStage From = PipelineStage.Collect)
 {
     /// <summary>Tells this run apart from a later one for the same topic (a cancelled run stays in the channel).</summary>
     public Guid Id { get; } = Guid.NewGuid();
@@ -20,7 +24,7 @@ public enum CancelOutcome { NothingToCancel, RemovedFromQueue, Stopping }
 public sealed class PipelineQueue
 {
     private readonly Channel<PipelineJob> _channel = Channel.CreateUnbounded<PipelineJob>();
-    private readonly Dictionary<long, Guid> _busy = [];   // topic → its queued or running job
+    private readonly Dictionary<long, PipelineJob> _busy = [];   // topic → its queued or running job
     private Running? _running;
 
     private sealed class Running(PipelineJob job, CancellationTokenSource cancel)
@@ -34,14 +38,14 @@ public sealed class PipelineQueue
     /// <summary>
     /// Queues a full run. collectNew = false skips collecting new posts: it only fills in posts that came without text,
     /// then processes what is there. maxPosts caps the posts collected (null: the configured default).
-    /// False if the topic is already queued or running.
+    /// from: the step to start at (Collect for a full run). False if the topic is already queued or running.
     /// </summary>
-    public bool TryEnqueue(long topicId, bool collectNew = true, int? maxPosts = null)
+    public bool TryEnqueue(long topicId, bool collectNew = true, int? maxPosts = null, PipelineStage from = PipelineStage.Collect)
     {
-        var job = new PipelineJob(topicId, collectNew, maxPosts);
+        var job = new PipelineJob(topicId, collectNew, maxPosts, from);
         lock (_busy)
         {
-            if (!_busy.TryAdd(topicId, job.Id)) return false;
+            if (!_busy.TryAdd(topicId, job)) return false;
         }
         return _channel.Writer.TryWrite(job);
     }
@@ -53,14 +57,14 @@ public sealed class PipelineQueue
 
     /// <summary>
     /// "running", "cancelling" (asked to stop, finishing its current call), "queued" (waiting behind another topic)
-    /// or "idle", and when the running one started.
+    /// or "idle", when the running one started, and the step it starts at (Collect when idle).
     /// </summary>
-    public (string State, DateTime? Since) StateOf(long topicId)
+    public (string State, DateTime? Since, PipelineStage From) StateOf(long topicId)
     {
         lock (_busy)
         {
-            if (_running is { } r && r.Job.TopicId == topicId) return (r.Cancelling ? "cancelling" : "running", r.Since);
-            return _busy.ContainsKey(topicId) ? ("queued", null) : ("idle", null);
+            if (_running is { } r && r.Job.TopicId == topicId) return (r.Cancelling ? "cancelling" : "running", r.Since, r.Job.From);
+            return _busy.TryGetValue(topicId, out var queued) ? ("queued", null, queued.From) : ("idle", null, PipelineStage.Collect);
         }
     }
 
@@ -90,7 +94,7 @@ public sealed class PipelineQueue
     {
         lock (_busy)
         {
-            if (!_busy.TryGetValue(job.TopicId, out var id) || id != job.Id) return null;
+            if (!_busy.TryGetValue(job.TopicId, out var busy) || busy.Id != job.Id) return null;
             _running = new Running(job, CancellationTokenSource.CreateLinkedTokenSource(stoppingToken));
             return _running.Cancel.Token;
         }
@@ -102,7 +106,7 @@ public sealed class PipelineQueue
     {
         lock (_busy)
         {
-            if (_busy.TryGetValue(job.TopicId, out var id) && id == job.Id) _busy.Remove(job.TopicId);
+            if (_busy.TryGetValue(job.TopicId, out var busy) && busy.Id == job.Id) _busy.Remove(job.TopicId);
             if (_running?.Job.Id == job.Id)
             {
                 _running.Cancel.Dispose();

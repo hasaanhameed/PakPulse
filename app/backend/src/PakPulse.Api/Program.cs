@@ -224,6 +224,20 @@ app.MapPost("/topics/{topicId:long}/pipeline", async (long topicId, PipelineQueu
         : Results.Conflict("A run for this topic is already queued or running.");
 });
 
+// "Resume" on the dashboard's timeline: runs the pipeline again from a step that failed or didn't start, without
+// collecting. from: clean, label, embed, narratives or brief. Each step works on what is already saved.
+app.MapPost("/topics/{topicId:long}/pipeline/resume", async (long topicId, string from, PipelineQueue queue, PakPulseDbContext db) =>
+{
+    // TryParse also accepts numbers ("3"), so those are refused too.
+    if (char.IsDigit(from[0]) || !Enum.TryParse<PipelineStage>(from, ignoreCase: true, out var stage)
+        || stage is not (PipelineStage.Clean or PipelineStage.Label or PipelineStage.Embed or PipelineStage.Narratives or PipelineStage.Brief))
+        return Results.BadRequest("That step can't be resumed.");
+    if (!await db.Topics.AnyAsync(t => t.Id == topicId)) return Results.NotFound($"Topic {topicId} not found.");
+    return queue.TryEnqueue(topicId, collectNew: false, from: stage)
+        ? Results.Accepted()
+        : Results.Conflict("A run for this topic is already queued or running.");
+});
+
 // "Cancel" on the dashboard: drops a queued run, or stops a running one after its current call (202 either way).
 app.MapPost("/topics/{topicId:long}/pipeline/cancel", (long topicId, PipelineQueue queue) =>
     queue.Cancel(topicId) == CancelOutcome.NothingToCancel

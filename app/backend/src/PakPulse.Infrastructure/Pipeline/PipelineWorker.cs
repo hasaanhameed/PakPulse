@@ -19,6 +19,7 @@ namespace PakPulse.Infrastructure.Pipeline;
 /// A BackgroundService is ASP.NET Core's standard way to run work outside a web request: it starts with the app and
 /// keeps running, so a run that takes several minutes doesn't hold a browser request open.
 /// Each step logs itself in pipeline_runs (the dashboard shows them). The run stops at the first step that fails.
+/// A resumed run starts at a later step (job.From): every step works on what is in the database, so it picks up there.
 /// </summary>
 public sealed class PipelineWorker(PipelineQueue queue, IServiceScopeFactory scopes, IConfiguration config, ILogger<PipelineWorker> logger)
     : BackgroundService
@@ -31,7 +32,7 @@ public sealed class PipelineWorker(PipelineQueue queue, IServiceScopeFactory sco
         {
             // null: cancelled from the dashboard while it waited in the queue.
             if (queue.Start(job, stoppingToken) is not { } token) continue;
-            var (topicId, collectNew, requestedMax) = job;
+            var (topicId, collectNew, requestedMax, from) = job;
             var startedAt = DateTime.UtcNow;
             try
             {
@@ -41,15 +42,19 @@ public sealed class PipelineWorker(PipelineQueue queue, IServiceScopeFactory sco
                 var s = scope.ServiceProvider;
                 int maxPosts = requestedMax ?? (int.TryParse(config["Collection:MaxPostsPerRound"], out var m) ? m : 1000);
 
-                logger.LogInformation("Pipeline for topic {TopicId}: {Mode}", topicId, collectNew ? $"collecting up to {maxPosts} posts" : "filling in");
-                if (collectNew)
-                    await s.GetRequiredService<CollectionRunner>().RunAsync(topicId, maxPosts, isTestRun: false, token);
-                else
-                    await s.GetRequiredService<PostRefiller>().RunAsync(topicId, token);   // shown as the collecting step
-                await s.GetRequiredService<PostCleaner>().RunAsync(topicId, token);
-                await s.GetRequiredService<PostLabeller>().RunAsync(topicId, int.MaxValue, isTestRun: false, token);
-                await s.GetRequiredService<PostEmbedder>().RunAsync(topicId, token);
-                await s.GetRequiredService<NarrativeBuilder>().RunAsync(topicId, token);
+                logger.LogInformation("Pipeline for topic {TopicId}: {Mode}", topicId,
+                    from != PipelineStage.Collect ? $"resuming from {from}" : collectNew ? $"collecting up to {maxPosts} posts" : "filling in");
+                if (from <= PipelineStage.Collect)
+                {
+                    if (collectNew)
+                        await s.GetRequiredService<CollectionRunner>().RunAsync(topicId, maxPosts, isTestRun: false, token);
+                    else
+                        await s.GetRequiredService<PostRefiller>().RunAsync(topicId, token);   // shown as the collecting step
+                }
+                if (from <= PipelineStage.Clean) await s.GetRequiredService<PostCleaner>().RunAsync(topicId, token);
+                if (from <= PipelineStage.Label) await s.GetRequiredService<PostLabeller>().RunAsync(topicId, int.MaxValue, isTestRun: false, token);
+                if (from <= PipelineStage.Embed) await s.GetRequiredService<PostEmbedder>().RunAsync(topicId, token);
+                if (from <= PipelineStage.Narratives) await s.GetRequiredService<NarrativeBuilder>().RunAsync(topicId, token);
                 await s.GetRequiredService<BriefWriter>().RunAsync(topicId, token);
                 logger.LogInformation("Pipeline for topic {TopicId}: done", topicId);
             }
