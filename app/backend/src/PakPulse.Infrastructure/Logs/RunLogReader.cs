@@ -32,14 +32,19 @@ public sealed record RunLogView(string Id, string Kind, string Status, bool IsTe
 /// pipeline_runs has a row per step but no run id, so steps are grouped by order: the pipeline runs its stages in
 /// a fixed order (collect, clean, label...), so a step at or before the previous step's stage starts a new run.
 /// </summary>
-public class RunLogReader(IDbContextFactory<PakPulseDbContext> contexts)
+public class RunLogReader(IDbContextFactory<PakPulseDbContext> contexts, ReadCache cache)
 {
     private static readonly string[] Stances = ["supportive", "neutral", "critical", "off_topic"];
     private static readonly string[] Sentiments = ["positive", "neutral", "negative", "mixed"];
 
-    public async Task<List<RunLogView>> ReadAsync(long topicId, CancellationToken cancellationToken = default)
+    /// <summary>The topic's runs, newest first; null if the topic doesn't exist. Kept until the next write (<see cref="ReadCache"/>).</summary>
+    public Task<List<RunLogView>?> ReadAsync(long topicId, CancellationToken cancellationToken = default) =>
+        cache.GetOrCreateAsync($"logs:{topicId}", () => BuildAsync(topicId, cancellationToken));
+
+    private async Task<List<RunLogView>?> BuildAsync(long topicId, CancellationToken cancellationToken)
     {
         // The queries don't depend on each other, so they run at the same time, each on its own short-lived context.
+        var existsTask = QueryAsync(db => db.Topics.AnyAsync(t => t.Id == topicId, cancellationToken), cancellationToken);
         var stepsTask = QueryAsync(db => db.PipelineRuns.Where(r => r.TopicId == topicId)
             .OrderBy(r => r.StartedAt).ThenBy(r => r.Id)
             .Select(r => new
@@ -74,7 +79,8 @@ public class RunLogReader(IDbContextFactory<PakPulseDbContext> contexts)
             .Where(l => l.PipelineRun != null && l.PipelineRun.TopicId == topicId && l.PipelineRun.Stage == PipelineStage.Label)
             .Select(l => new { l.PipelineRunId, l.PromptVersion, l.Model }).Distinct()
             .ToListAsync(cancellationToken), cancellationToken);
-        await Task.WhenAll(stepsTask, roundsTask, bySourceTask, labelsTask, briefsTask, promptsTask);
+        await Task.WhenAll(existsTask, stepsTask, roundsTask, bySourceTask, labelsTask, briefsTask, promptsTask);
+        if (!existsTask.Result) return null;
 
         var steps = stepsTask.Result;
         var rounds = roundsTask.Result;

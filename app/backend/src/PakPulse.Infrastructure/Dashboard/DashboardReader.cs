@@ -53,7 +53,7 @@ public sealed record DashboardView(TopicView Topic, OverviewView Overview, List<
 /// - Only full collection rounds are shown; test rounds are samples and would distort the round-by-round view.
 /// - Posts from a file import get no source link, because the file may not hold real links.
 /// </summary>
-public class DashboardReader(IDbContextFactory<PakPulseDbContext> contexts, IOptions<LabellingOptions> labelling, IOptions<ApifyOptions> apify, IConfiguration config, PipelineQueue pipeline)
+public class DashboardReader(IDbContextFactory<PakPulseDbContext> contexts, ReadCache cache, IOptions<LabellingOptions> labelling, IOptions<ApifyOptions> apify, IConfiguration config, PipelineQueue pipeline)
 {
     private static readonly string[] Stances = ["supportive", "neutral", "critical"];
     private static readonly string[] Sentiments = ["positive", "neutral", "negative"];
@@ -61,8 +61,27 @@ public class DashboardReader(IDbContextFactory<PakPulseDbContext> contexts, IOpt
     private static readonly string[] Languages = ["en", "ur", "roman_ur", "mixed", "other"];
     private static readonly TimeSpan Pakistan = TimeSpan.FromHours(5);   // volume bins start at 00:00, 06:00... Pakistan time
 
-    /// <summary>The topic to show: the given one, or else the newest active topic. Null if there is none.</summary>
+    /// <summary>
+    /// The topic to show: the given one, or else the newest active topic. Null if there is none.
+    /// Read from the database once and kept until the next write (<see cref="ReadCache"/>). The pipeline's state lives
+    /// in memory and changes without a database write (queued, running, cancelling), so it is filled in fresh every time.
+    /// </summary>
     public async Task<DashboardView?> ReadAsync(long? topicId, CancellationToken cancellationToken = default)
+    {
+        var view = await cache.GetOrCreateAsync($"dashboard:{topicId}", () => BuildAsync(topicId, cancellationToken));
+        if (view is null) return null;
+
+        long id = long.Parse(view.Topic.Id);
+        var state = pipeline.StateOf(id);
+        var live = view.Topic.Pipeline with
+        {
+            Running = pipeline.IsBusy(id), State = state.State, Since = state.Since,
+            From = JsonNamingPolicy.SnakeCaseLower.ConvertName(state.From.ToString()),
+        };
+        return view with { Topic = view.Topic with { Pipeline = live } };
+    }
+
+    private async Task<DashboardView?> BuildAsync(long? topicId, CancellationToken cancellationToken)
     {
         var topic = await QueryAsync(db => db.Topics.AsNoTracking().Include(t => t.Keywords).Include(t => t.Accounts)
             .Where(t => topicId == null ? t.IsActive : t.Id == topicId)

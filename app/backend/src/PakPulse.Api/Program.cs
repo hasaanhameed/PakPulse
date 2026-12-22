@@ -69,11 +69,12 @@ app.MapPost("/topics", async (NewTopic body, PakPulseDbContext db) =>
     return Results.Created($"/topics/{topic.Id}", new { topic.Id });
 });
 
-app.MapGet("/topics", async (PakPulseDbContext db) =>
-    await db.Topics
+// Kept in memory until the next database write (ReadCache): the dashboard asks for it on every page.
+app.MapGet("/topics", async (PakPulseDbContext db, ReadCache cache) =>
+    await cache.GetOrCreateAsync("topics", () => db.Topics
         .OrderBy(t => t.Id)
         .Select(t => new { t.Id, t.Name, t.IsActive, Keywords = t.Keywords.Count, Posts = t.Posts.Count, Rounds = t.CollectionRounds.Count })
-        .ToListAsync());
+        .ToListAsync()));
 
 // ----- Collection -----
 
@@ -259,9 +260,9 @@ app.MapGet("/dashboard", async (DashboardReader reader, long? topicId) =>
 
 // The Logs page: every pipeline run for a topic, newest first, with its steps, cost, what the round brought in
 // and the stance of its posts. Read only, from what the pipeline already saves.
-app.MapGet("/topics/{topicId:long}/logs", async (long topicId, RunLogReader reader, PakPulseDbContext db) =>
-    await db.Topics.AnyAsync(t => t.Id == topicId)
-        ? Results.Ok(await reader.ReadAsync(topicId))
+app.MapGet("/topics/{topicId:long}/logs", async (long topicId, RunLogReader reader) =>
+    await reader.ReadAsync(topicId) is { } logs
+        ? Results.Ok(logs)
         : Results.NotFound($"Topic {topicId} not found."));
 
 app.Run();

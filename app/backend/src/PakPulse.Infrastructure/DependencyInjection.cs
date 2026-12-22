@@ -30,9 +30,15 @@ public static class DependencyInjection
         // A factory also registers PakPulseDbContext itself (scoped), so classes that ask for one still get one.
         // The readers use the factory to open several short-lived contexts and run their queries at the same time:
         // one context can run only one query at a time, and each query waits ~0.1 s for the database (NOTES).
-        services.AddDbContextFactory<PakPulseDbContext>(options => options
+        services.AddDbContextFactory<PakPulseDbContext>((provider, options) => options
             .UseNpgsql(connectionString, npgsql => npgsql.UseVector())
-            .UseSnakeCaseNamingConvention());
+            .UseSnakeCaseNamingConvention()
+            .AddInterceptors(provider.GetRequiredService<CacheInvalidationInterceptor>()));   // clears ReadCache on every write
+
+        // The dashboard's reads, kept in memory until the next database write (D-031).
+        services.AddMemoryCache();
+        services.AddSingleton<ReadCache>();
+        services.AddSingleton<CacheInvalidationInterceptor>();
 
         // Scoped, like the DbContext they use: one instance per request.
         services.AddScoped<PostIngestion>();
