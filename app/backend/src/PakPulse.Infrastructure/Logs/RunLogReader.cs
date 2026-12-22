@@ -32,14 +32,15 @@ public sealed record RunLogView(string Id, string Kind, string Status, bool IsTe
 /// pipeline_runs has a row per step but no run id, so steps are grouped by order: the pipeline runs its stages in
 /// a fixed order (collect, clean, label...), so a step at or before the previous step's stage starts a new run.
 /// </summary>
-public class RunLogReader(PakPulseDbContext db)
+public class RunLogReader(IDbContextFactory<PakPulseDbContext> contexts)
 {
     private static readonly string[] Stances = ["supportive", "neutral", "critical", "off_topic"];
     private static readonly string[] Sentiments = ["positive", "neutral", "negative", "mixed"];
 
     public async Task<List<RunLogView>> ReadAsync(long topicId, CancellationToken cancellationToken = default)
     {
-        var steps = await db.PipelineRuns.Where(r => r.TopicId == topicId)
+        // The queries don't depend on each other, so they run at the same time, each on its own short-lived context.
+        var stepsTask = QueryAsync(db => db.PipelineRuns.Where(r => r.TopicId == topicId)
             .OrderBy(r => r.StartedAt).ThenBy(r => r.Id)
             .Select(r => new
             {
@@ -47,36 +48,40 @@ public class RunLogReader(PakPulseDbContext db)
                 CostUsd = r.SpendEntries.Sum(e => e.CostUsd),
                 CostPkr = r.SpendEntries.Sum(e => e.CostUsd * e.UsdToPkrRate),
             })
-            .ToListAsync(cancellationToken);
-
-        var rounds = await db.CollectionRounds.Where(r => r.TopicId == topicId)
-            .Select(r => new { r.Id, r.RoundNumber, r.Notes }).ToDictionaryAsync(r => r.Id, cancellationToken);
-        var bySource = (await db.RawPosts.Where(p => p.CollectionRound.TopicId == topicId)
-                .GroupBy(p => new { p.CollectionRoundId, p.Platform })
-                .Select(g => new { g.Key.CollectionRoundId, g.Key.Platform, Count = g.Count() })
-                .ToListAsync(cancellationToken))
-            .ToLookup(g => g.CollectionRoundId);
+            .ToListAsync(cancellationToken), cancellationToken);
+        var roundsTask = QueryAsync(db => db.CollectionRounds.Where(r => r.TopicId == topicId)
+            .Select(r => new { r.Id, r.RoundNumber, r.Notes }).ToDictionaryAsync(r => r.Id, cancellationToken), cancellationToken);
+        var bySourceTask = QueryAsync(db => db.RawPosts.Where(p => p.CollectionRound.TopicId == topicId)
+            .GroupBy(p => new { p.CollectionRoundId, p.Platform })
+            .Select(g => new { g.Key.CollectionRoundId, g.Key.Platform, Count = g.Count() })
+            .ToListAsync(cancellationToken), cancellationToken);
         // A post seen in a round has a metrics row for it; its current label gives the stance and mood.
-        var labels = (await db.PostMetrics
-                .Where(m => m.CollectionRound.TopicId == topicId && m.Post.Status == PostStatus.Clean)
-                .Select(m => new
-                {
-                    m.CollectionRoundId,
-                    m.PostId,
-                    m.Post.Platform,
-                    Label = m.Post.Labels.Where(l => l.IsCurrent).Select(l => new { l.Stance, l.Sentiment }).FirstOrDefault(),
-                })
-                .ToListAsync(cancellationToken))
-            .Where(m => m.Label?.Stance != null)
-            .ToLookup(m => m.CollectionRoundId);
-        var briefs = await db.Briefs.Where(b => b.TopicId == topicId && b.PipelineRunId != null)
+        var labelsTask = QueryAsync(db => db.PostMetrics
+            .Where(m => m.CollectionRound.TopicId == topicId && m.Post.Status == PostStatus.Clean)
+            .Select(m => new
+            {
+                m.CollectionRoundId,
+                m.PostId,
+                m.Post.Platform,
+                Label = m.Post.Labels.Where(l => l.IsCurrent).Select(l => new { l.Stance, l.Sentiment }).FirstOrDefault(),
+            })
+            .ToListAsync(cancellationToken), cancellationToken);
+        var briefsTask = QueryAsync(db => db.Briefs.Where(b => b.TopicId == topicId && b.PipelineRunId != null)
             .Select(b => new { RunId = b.PipelineRunId!.Value, b.Id, b.BriefDate })
-            .ToListAsync(cancellationToken);
-        var stepIds = steps.Where(s => s.Stage == PipelineStage.Label).Select(s => (long?)s.Id).ToList();
-        var prompts = (await db.PostLabels.Where(l => stepIds.Contains(l.PipelineRunId))
-                .Select(l => new { l.PipelineRunId, l.PromptVersion, l.Model }).Distinct()
-                .ToListAsync(cancellationToken))
-            .ToLookup(l => l.PipelineRunId!.Value);
+            .ToListAsync(cancellationToken), cancellationToken);
+        // The labels written by this topic's labelling steps: the prompt version and model each step used.
+        var promptsTask = QueryAsync(db => db.PostLabels
+            .Where(l => l.PipelineRun != null && l.PipelineRun.TopicId == topicId && l.PipelineRun.Stage == PipelineStage.Label)
+            .Select(l => new { l.PipelineRunId, l.PromptVersion, l.Model }).Distinct()
+            .ToListAsync(cancellationToken), cancellationToken);
+        await Task.WhenAll(stepsTask, roundsTask, bySourceTask, labelsTask, briefsTask, promptsTask);
+
+        var steps = stepsTask.Result;
+        var rounds = roundsTask.Result;
+        var bySource = bySourceTask.Result.ToLookup(g => g.CollectionRoundId);
+        var labels = labelsTask.Result.Where(m => m.Label?.Stance != null).ToLookup(m => m.CollectionRoundId);
+        var briefs = briefsTask.Result;
+        var prompts = promptsTask.Result.ToLookup(l => l.PipelineRunId!.Value);
 
         // Group the steps into runs.
         var groups = new List<List<int>>();
@@ -123,5 +128,12 @@ public class RunLogReader(PakPulseDbContext db)
         }
         result.Reverse();
         return result;
+    }
+
+    /// <summary>Runs one query on its own short-lived context, so several can run at the same time.</summary>
+    private async Task<T> QueryAsync<T>(Func<PakPulseDbContext, Task<T>> query, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        return await query(db);
     }
 }

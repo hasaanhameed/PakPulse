@@ -27,7 +27,10 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, string connectionString)
     {
-        services.AddDbContext<PakPulseDbContext>(options => options
+        // A factory also registers PakPulseDbContext itself (scoped), so classes that ask for one still get one.
+        // The readers use the factory to open several short-lived contexts and run their queries at the same time:
+        // one context can run only one query at a time, and each query waits ~0.1 s for the database (NOTES).
+        services.AddDbContextFactory<PakPulseDbContext>(options => options
             .UseNpgsql(connectionString, npgsql => npgsql.UseVector())
             .UseSnakeCaseNamingConvention());
 

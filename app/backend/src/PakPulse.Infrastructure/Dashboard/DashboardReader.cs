@@ -53,7 +53,7 @@ public sealed record DashboardView(TopicView Topic, OverviewView Overview, List<
 /// - Only full collection rounds are shown; test rounds are samples and would distort the round-by-round view.
 /// - Posts from a file import get no source link, because the file may not hold real links.
 /// </summary>
-public class DashboardReader(PakPulseDbContext db, IOptions<LabellingOptions> labelling, IOptions<ApifyOptions> apify, IConfiguration config, PipelineQueue pipeline)
+public class DashboardReader(IDbContextFactory<PakPulseDbContext> contexts, IOptions<LabellingOptions> labelling, IOptions<ApifyOptions> apify, IConfiguration config, PipelineQueue pipeline)
 {
     private static readonly string[] Stances = ["supportive", "neutral", "critical"];
     private static readonly string[] Sentiments = ["positive", "neutral", "negative"];
@@ -64,21 +64,21 @@ public class DashboardReader(PakPulseDbContext db, IOptions<LabellingOptions> la
     /// <summary>The topic to show: the given one, or else the newest active topic. Null if there is none.</summary>
     public async Task<DashboardView?> ReadAsync(long? topicId, CancellationToken cancellationToken = default)
     {
-        var topic = await db.Topics.Include(t => t.Keywords).Include(t => t.Accounts)
+        var topic = await QueryAsync(db => db.Topics.AsNoTracking().Include(t => t.Keywords).Include(t => t.Accounts)
             .Where(t => topicId == null ? t.IsActive : t.Id == topicId)
-            .OrderByDescending(t => t.Id).FirstOrDefaultAsync(cancellationToken);
+            .OrderByDescending(t => t.Id).FirstOrDefaultAsync(cancellationToken), cancellationToken);
         if (topic is null) return null;
 
+        // The queries below don't depend on each other, so they run at the same time (one round trip instead of five).
         // Full rounds only, oldest first
-        var rounds = await db.CollectionRounds
+        var roundsTask = QueryAsync(db => db.CollectionRounds.AsNoTracking()
             .Where(r => r.TopicId == topic.Id && r.Status == RoundStatus.Completed
                         && !db.PipelineRuns.Any(p => p.CollectionRoundId == r.Id && p.IsTestRun))
-            .OrderBy(r => r.RoundNumber).ToListAsync(cancellationToken);
-        var roundIds = rounds.Select(r => r.Id).ToList();
-        var runs = await db.PipelineRuns.Where(r => r.TopicId == topic.Id).OrderByDescending(r => r.Id).Take(20).ToListAsync(cancellationToken);
-        var state = pipeline.StateOf(topic.Id);
-
-        var rows = await db.Posts
+            .OrderBy(r => r.RoundNumber).ToListAsync(cancellationToken), cancellationToken);
+        var runsTask = QueryAsync(db => db.PipelineRuns.AsNoTracking().Where(r => r.TopicId == topic.Id)
+            .OrderByDescending(r => r.Id).Take(20).ToListAsync(cancellationToken), cancellationToken);
+        // Every round a post was seen in; narrowed to the full rounds below, once those are known.
+        var rowsTask = QueryAsync(db => db.Posts
             .Where(p => p.TopicId == topic.Id && p.Status == PostStatus.Clean)
             .Select(p => new
             {
@@ -90,10 +90,23 @@ public class DashboardReader(PakPulseDbContext db, IOptions<LabellingOptions> la
                     l.SarcasmProbability, l.SarcasmConfidence,
                 }).FirstOrDefault(),
                 NarrativeId = db.NarrativePosts.Where(np => np.PostId == p.Id).Select(np => (long?)np.NarrativeId).FirstOrDefault(),
-                Rounds = db.PostMetrics.Where(m => m.PostId == p.Id && roundIds.Contains(m.CollectionRoundId)).Select(m => m.CollectionRoundId).ToList(),
+                Rounds = db.PostMetrics.Where(m => m.PostId == p.Id).Select(m => m.CollectionRoundId).ToList(),
             })
-            .ToListAsync(cancellationToken);
-        var posts = rows.Where(r => r.Label is { Stance: not null } && r.Label.Stance != Stance.OffTopic).ToList();
+            .ToListAsync(cancellationToken), cancellationToken);
+        var narrativesTask = QueryAsync(db => db.Narratives.Where(n => n.TopicId == topic.Id).OrderByDescending(n => n.PostCount)
+            .Select(n => new { n.Id, n.Title, n.Summary }).ToListAsync(cancellationToken), cancellationToken);
+        var briefsTask = QueryAsync(db => db.Briefs.Where(b => b.TopicId == topic.Id).OrderByDescending(b => b.BriefDate).ThenByDescending(b => b.Id)
+            .Select(b => new { b.Id, b.BriefDate, b.CreatedAt, b.ContentMarkdown }).ToListAsync(cancellationToken), cancellationToken);
+        await Task.WhenAll(roundsTask, runsTask, rowsTask, narrativesTask, briefsTask);
+
+        var rounds = roundsTask.Result;
+        var roundIds = rounds.Select(r => r.Id).ToHashSet();
+        var runs = runsTask.Result;
+        var state = pipeline.StateOf(topic.Id);
+        var posts = rowsTask.Result
+            .Where(r => r.Label is { Stance: not null } && r.Label.Stance != Stance.OffTopic)
+            .Select(r => r with { Rounds = r.Rounds.Where(roundIds.Contains).ToList() })
+            .ToList();
 
         string Snake(Enum? e) => e is null ? "other" : JsonNamingPolicy.SnakeCaseLower.ConvertName(e.ToString());
         string StanceOf(int i) => Snake(posts[i].Label!.Stance);
@@ -153,8 +166,7 @@ public class DashboardReader(PakPulseDbContext db, IOptions<LabellingOptions> la
             volume);
 
         // Narratives
-        var narratives = await db.Narratives.Where(n => n.TopicId == topic.Id).OrderByDescending(n => n.PostCount)
-            .Select(n => new { n.Id, n.Title, n.Summary }).ToListAsync(cancellationToken);
+        var narratives = narrativesTask.Result;
         var byNarrative = all.Where(i => posts[i].NarrativeId != null).ToLookup(i => posts[i].NarrativeId!.Value);
         var narrativeViews = narratives.Select(n =>
         {
@@ -170,14 +182,20 @@ public class DashboardReader(PakPulseDbContext db, IOptions<LabellingOptions> la
 
         // Briefs, newest first; citations only of posts the dashboard has
         var shown = postViews.Select(p => p.Id).ToHashSet();
-        var briefs = (await db.Briefs.Where(b => b.TopicId == topic.Id).OrderByDescending(b => b.BriefDate).ThenByDescending(b => b.Id)
-                .Select(b => new { b.Id, b.BriefDate, b.CreatedAt, b.ContentMarkdown }).ToListAsync(cancellationToken))
+        var briefs = briefsTask.Result
             .Select(b => new BriefView(b.Id.ToString(), $"{b.BriefDate:yyyy-MM-dd}T12:00:00+05:00", snapshots.LastOrDefault()?.Id, b.CreatedAt,
                 BriefFormat.Parse(b.ContentMarkdown).Select(s => new BriefSectionView(s.Heading,
                     s.Items.Select(i => new BriefItemView(i.Text, i.Cites.Select(c => c.ToString()).Where(shown.Contains).ToList())).ToList())).ToList()))
             .ToList();
 
         return new DashboardView(topicView, overview, narrativeViews, postViews.Count(p => p.NarrativeId == null), postViews, briefs);
+    }
+
+    /// <summary>Runs one query on its own short-lived context, so several can run at the same time.</summary>
+    private async Task<T> QueryAsync<T>(Func<PakPulseDbContext, Task<T>> query, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        return await query(db);
     }
 
     /// <summary>The start of the 6-hour Pakistan-time window a moment falls in, as UTC.</summary>
