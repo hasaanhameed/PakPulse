@@ -30,6 +30,18 @@ PakPulse is also the team's **Design and Analysis of Algorithms course project**
 
 ## Update log
 
+### 2026-12-22: Faster dashboard (Hasaan)
+
+- **What:** the dashboard had grown slow: 1–2.2 s a page, ~2.4 s for Logs, worse during a run. The cause was ~100–160 ms of round trip per Supabase query, with 6–7 queries run one after another on every click and every refresh. Two backend changes, no change to what is shown:
+  - the dashboard's reads are kept in memory until the next database write ([D-031](DECISIONS.md#d-031-cache-dashboard-reads-in-memory-cleared-on-every-database-write));
+  - on a cache miss, their queries run at the same time.
+- **Checked:**
+  - All 16 answers (`/dashboard` and `/logs` for 7 topics, `/topics`) are byte-for-byte the same as before.
+  - Repeat requests take 2–4 ms with no database query; misses take ~0.15–0.5 s (was ~1 s).
+  - Saving a topic clears the cache.
+- **Not checked yet:** the cache during a real "Collect now" (steps and counts moving, Cancel). Watch it on the next run.
+- **Not done (frontend):** the Logs page still loads the whole dashboard to find the topic id before calling `/logs`. With the cache this costs milliseconds.
+
 ### 2026-12-20: Logs page (Rohail)
 
 - **What:** a **Logs** tab in the dashboard with the topic's collection rounds, read from what the pipeline already saves (no database change). At the top, the stance of each round as one bar per round. Below, every round newest first; picking one shows the posts it collected by platform, its cost, its stance and the change since the previous round, and the posts themselves (filterable by stance). "Fill in" and "resume" runs are folded into the round before them; the pipeline's steps are in a closed Processing details section. New endpoint `GET /topics/{id}/logs`. An **All platforms / X / YouTube** filter narrows the rounds, stance chart, stance and posts to one platform; on Pakistan Air Force round 4, X alone is 33% supportive and 17% critical (12 posts), YouTube alone 35% and 20% (282 posts).

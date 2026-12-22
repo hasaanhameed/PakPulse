@@ -309,6 +309,18 @@
 - **Alternatives considered:** Apify YouTube comment scrapers (paid, and scrapers break, as seen on X); fetching every reply with a separate call per thread (more quota for little gain).
 - **See also:** [Setup](SETUP.md) · [Database](DATABASE.md) · [Progress](PROGRESS.md)
 
+### D-031 Cache dashboard reads in memory, cleared on every database write
+
+- **Date:** 2026-12-22 · **Status:** Accepted (Hasaan)
+- **Context:** Every dashboard page took 1–2.2 s (Logs ~2.4 s), and more while a run was going. Next.js took 2 ms of that. Each query to Supabase (Mumbai) costs 100–160 ms of round trip, however small, and `GET /dashboard` ran 6 queries one after another, `GET /topics/{id}/logs` 7. The dashboard rebuilt everything on every click and every 5-second refresh during a run, though the data only changes when something writes ([Notes → Speed](NOTES.md#speed-2026-12-22)).
+- **Decision:** The answers of `GET /dashboard`, `GET /topics/{id}/logs` and `GET /topics` are kept in memory (`ReadCache`, ASP.NET Core's `IMemoryCache`). An EF Core interceptor (`CacheInvalidationInterceptor`) clears the whole cache after every database write: every `SaveChanges`, `ExecuteUpdate` / `ExecuteDelete`, and transaction commit. Writers don't call it themselves. Entries also expire after 5 minutes. The pipeline's live state (queued, running, cancelling) is in memory, not the database, so it is filled in fresh on every `/dashboard` request. On a cache miss the readers run their queries at the same time on separate short-lived contexts (`IDbContextFactory`).
+- **Consequences:**
+  - Repeat page loads take 2–4 ms at the backend; a miss takes ~0.15–0.5 s instead of ~1 s. The answers are byte-for-byte the same as before.
+  - Edits made outside the app (Supabase's SQL editor) show after up to 5 minutes, or at once after a backend restart.
+  - The cache is per process, which is fine for one backend on one laptop. With several backends, each would need to hear about the others' writes.
+- **Alternatives considered:** caching only for a few seconds (still slow on most clicks, and out of date in between); clearing the cache by hand in each writer (easy to miss one); moving the database (Mumbai is already the nearest Supabase region).
+- **See also:** [Notes → Speed](NOTES.md#speed-2026-12-22) · [Backend guide](../app/backend/CLAUDE.md) · [Progress](PROGRESS.md)
+
 ---
 
 ## Alternatives researched

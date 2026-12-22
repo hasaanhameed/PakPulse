@@ -52,6 +52,8 @@ NLP work (cleaning, labelling, embeddings, narratives, brief) also runs in the b
 - **Test on ~100 posts** before any full collection run.
 - **Aggregate analysis only.** No features that track or profile individuals ([Architecture → Ethical boundary](../../docs/ARCHITECTURE.md#ethical-boundary)).
 - Any new architectural decision gets an entry in [Decisions](../../docs/DECISIONS.md). Any status change gets an update in [Progress](../../docs/PROGRESS.md).
+- **Count round trips, not rows.** Each Supabase query costs ~0.1–0.16 s ([Notes → Speed](../../docs/NOTES.md#speed-2026-12-22)). In read paths, run independent queries at the same time, each on its own context from `IDbContextFactory<PakPulseDbContext>` (one DbContext runs one query at a time).
+- **Read cache:** `/dashboard`, `/topics/{id}/logs` and `/topics` go through `ReadCache` (`Data/ReadCache.cs`) and are kept until the next database write ([D-031](../../docs/DECISIONS.md#d-031-cache-dashboard-reads-in-memory-cleared-on-every-database-write)). **Writers need do nothing:** `CacheInvalidationInterceptor` clears it after every `SaveChanges`, `ExecuteUpdate` / `ExecuteDelete` and commit. Never cache state that lives only in memory (the pipeline queue's queued/running state); add it fresh, as `DashboardReader.ReadAsync` does.
 
 ## Prototype priorities
 
@@ -69,7 +71,7 @@ app/backend/
 ├── PakPulse.slnx              ← solution: groups the projects
 └── src/
     ├── PakPulse.Core/            ← entities (one per table), enums (one per allowed-values list), Algorithms/ (DAA course algorithms) Collection/ (ISourceCollector and the common post format) and Cleaning/ (text normaliser, language detector) and Labelling/ (ILlmClient, the labelling prompt), Embeddings/ (IEmbedder, vector helpers), Narratives/ (naming prompt) and Briefs/ (brief prompt and Markdown format); no packages
-    ├── PakPulse.Infrastructure/  ← database access: DbContext, one configuration per table, enum converter; Collection/ (the Apify X collector and its parser, PostIngestion, CollectionRunner); Cleaning/PostCleaner; Llm/LlmClient (any OpenAI-compatible service; OpenRouter now); Labelling/PostLabeller; Embeddings/ (E5Embedder, PostEmbedder); Narratives/NarrativeBuilder; Briefs/BriefWriter; Dashboard/DashboardReader; Logs/RunLogReader; Topics/TopicEditor; Labelling/HumanReview; Pipeline/ (queue and background worker)
+    ├── PakPulse.Infrastructure/  ← database access: DbContext, one configuration per table, enum converter, ReadCache (the dashboard's read cache); Collection/ (the Apify X collector and its parser, PostIngestion, CollectionRunner); Cleaning/PostCleaner; Llm/LlmClient (any OpenAI-compatible service; OpenRouter now); Labelling/PostLabeller; Embeddings/ (E5Embedder, PostEmbedder); Narratives/NarrativeBuilder; Briefs/BriefWriter; Dashboard/DashboardReader; Logs/RunLogReader; Topics/TopicEditor; Labelling/HumanReview; Pipeline/ (queue and background worker)
     └── PakPulse.Api/             ← the app you run: Program.cs (startup + endpoints); reads the connection string from user secrets
 ```
 

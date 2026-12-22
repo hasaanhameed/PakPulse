@@ -116,6 +116,13 @@ The same 330 posts, the same prompt (`label-v2`), schema and batches of 20, thro
 - **Every step records itself in `pipeline_runs`,** including why it couldn't run. The dashboard's timeline is built from these.
 - **Database-first:** schema changes are new SQL scripts in `app/database/migrations/` run in Supabase, then the C# models ([D-021](DECISIONS.md#d-021-database-first-sql-scripts-are-the-master-copy)). Script 004 (`keyword_hits`) was the latest.
 
+### Speed (2026-12-22)
+
+- **Every query to Supabase costs 100–160 ms**, even `SELECT 1`: that's the round trip from the laptop to Mumbai (`ap-south-1`). The queries themselves are fast. So what makes a request slow is the number of queries run one after another, not the amount of data (the largest topic, 560 posts, took no longer than an 89-post one).
+- **Reads are cached until the next write** ([D-031](DECISIONS.md#d-031-cache-dashboard-reads-in-memory-cleared-on-every-database-write)). `/dashboard`, `/topics/{id}/logs` and `/topics` went from ~1 s to 2–4 ms on a repeat request, with no database query at all. Any write through the app clears the cache by itself. A change made directly in Supabase's SQL editor shows after up to 5 minutes; restart the backend to see it at once.
+- **A new read endpoint** that the dashboard calls often can use `ReadCache.GetOrCreateAsync(key, ...)`. Keep anything that lives in memory rather than the database (like the pipeline's queued/running state) out of the cached part.
+- **The embedding step already leaves half the cores free:** ONNX Runtime uses the physical cores by default (6–7 of 14 busy on Hasaan's laptop). Capping it at half the logical cores made no difference to speed or to the vectors (identical on 300 posts), so it was left as is.
+
 ## Dashboard (Next.js)
 
 - **This Next.js (16.5) differs from older versions.** Read the docs bundled in `node_modules/next/dist/docs/` before writing code (see `app/frontend/AGENTS.md`).
